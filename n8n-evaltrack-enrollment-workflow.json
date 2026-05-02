@@ -1,0 +1,175 @@
+{
+  "name": "EvalTrack Enrollment Engine",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "evaltrack-enrollment",
+        "httpMethod": "POST",
+        "responseMode": "lastNode",
+        "options": {
+          "binaryData": true
+        }
+      },
+      "id": "Webhook",
+      "name": "Webhook Input",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [200, 300],
+      "notes": "Accepts manual JSON or OCR file upload"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.body.inputType}}",
+              "operation": "equals",
+              "value2": "ocr"
+            }
+          ]
+        }
+      },
+      "id": "Switch",
+      "name": "Input Type Switch",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [420, 300],
+      "notes": "Route: OCR upload vs manual JSON input"
+    },
+    {
+      "parameters": {
+        "functionCode": "// Convert uploaded binary file (multipart/form-data) to base64Image for OCR.space\n// Expect a file field like: form-data key = file (or any key); n8n will store it in $binary\n\nconst binary = $input.first().binary || {};\nconst keys = Object.keys(binary);\n\nif (keys.length === 0) {\n  return [{\n    error: true,\n    message: 'OCR inputType was selected but no file attachment was received. Use multipart/form-data and upload a file field (e.g. file).',\n    hint: 'Recommend manual input for best accuracy.'\n  }];\n}\n\nconst key = keys[0];\nconst file = binary[key];\n\nif (!file || !file.data) {\n  return [{\n    error: true,\n    message: 'Invalid binary attachment. Missing base64 data.',\n    hint: 'Recommend manual input for best accuracy.'\n  }];\n}\n\nconst mime = file.mimeType || 'application/octet-stream';\n\nreturn [{\n  ocrSource: true,\n  fileName: file.fileName || '',\n  mimeType: mime,\n  base64Image: `data:${mime};base64,${file.data}`\n}];"
+      },
+      "id": "PrepOCR",
+      "name": "Prepare OCR Attachment",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [640, 120],
+      "notes": "Takes webhook binary upload and converts to base64Image for OCR.space"
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "https://api.ocr.space/parse/image",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "{ \"apikey\": \"YOUR_OCR_API_KEY\", \"base64Image\": \"={{$json.base64Image}}\", \"language\": \"eng\", \"isTable\": true }"
+      },
+      "id": "OCR",
+      "name": "OCR Extract Text",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [640, 200],
+      "notes": "OCR.space - extract text from grade document image"
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "jsonParameters": true,
+        "options": {},
+        "headerParametersJson": "{ \"Authorization\": \"Bearer YOUR_OPENROUTER_KEY\", \"Content-Type\": \"application/json\" }",
+        "bodyParametersJson": "{\n  \"model\": \"google/gemini-2.0-flash-001\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a grade document parser for Jose Maria College Foundation, Inc. (JMCFI) BSIT curriculum. Extract ALL subjects and grades from the text. Return ONLY valid JSON in this exact format, no other text:\\n{\\n  \\\"student_id\\\": \\\"string\\\",\\n  \\\"student_name\\\": \\\"string\\\",\\n  \\\"term\\\": \\\"string (e.g. 2025-2026 1st Sem)\\\",\\n  \\\"subjects\\\": [\\n    { \\\"code\\\": \\\"IT 102\\\", \\\"title\\\": \\\"Computer Programming 1\\\", \\\"grade\\\": 85 }\\n  ]\\n}\\nRules:\\n- Grade is 0-100 scale (JMC grading). 75+ = passing.\\n- Course codes must match BSIT curriculum exactly (e.g. 'IT 102', 'GE 10', 'CAP 101', 'IT Elect 1')\\n- If grade text says 'INC' or 'Incomplete', use grade 0\\n- If grade text says 'DRP' or 'Dropped', use grade 0\\n- Do NOT invent or guess any data not in the text\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"={{$json.ParsedResults[0].ParsedText}}\"\n    }\n  ]\n}"
+      },
+      "id": "AIParseOCR",
+      "name": "AI Parse OCR Grades",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [860, 200],
+      "notes": "Parse OCR text into structured JSON using AI"
+    },
+    {
+      "parameters": {
+        "functionCode": "// ============================================================\n// EvalTrack - Normalize & Validate Grade Data\n// Handles both OCR-parsed and manual JSON input\n// ============================================================\n\nconst raw = $input.first().json;\n\n// Extract the AI response content or direct manual input\nlet parsed;\ntry {\n  if (raw.choices && raw.choices[0] && raw.choices[0].message) {\n    // From AI parser\n    const content = raw.choices[0].message.content;\n    // Strip markdown code blocks if present\n    const cleaned = content.replace(/```json\\s*/g, '').replace(/```\\s*/g, '').trim();\n    parsed = JSON.parse(cleaned);\n  } else if (raw.body && raw.body.student_id) {\n    // Direct manual input from webhook body\n    parsed = raw.body;\n  } else {\n    parsed = raw;\n  }\n} catch (e) {\n  return [{\n    error: true,\n    message: 'Failed to parse grade data: ' + e.message,\n    raw: JSON.stringify(raw).substring(0, 500)\n  }];\n}\n\n// Validate required fields\nif (!parsed.student_id || !parsed.subjects || !Array.isArray(parsed.subjects)) {\n  return [{\n    error: true,\n    message: 'Invalid format. Required: student_id (string) and subjects (array)'\n  }];\n}\n\n// Normalize each subject\nconst PASSING_GRADE = 75;\nconst subjects = parsed.subjects.map(s => ({\n  code: (s.code || '').trim(),\n  title: (s.title || '').trim(),\n  grade: parseFloat(s.grade) || 0,\n  passed: parseFloat(s.grade) >= PASSING_GRADE\n}));\n\n// Validate course codes against BSIT curriculum\nconst VALID_CODES = [\n  'GE 10','GE 11','GE 4','GE 5','GE 9','IT 101','IT 102','NSTP 1','PE 1','SF 1',\n  'GE 1','GE 2','GE 3','IT 103','IT 104','IT 105','NSTP 2','PE 2','SF 2',\n  'GE 6','GE 7','GE 8','IT 201','IT 202','IT Elect 1','IT Elect 2','PE 3','SF 3',\n  'IT 203','IT 204','IT 205','IT 206','IT 207','IT Elect 3','PE 4','SF 4',\n  'GE 12','IT 301','IT 302','IT 303','IT 304','IT 305','IT 306','IT 307','SF 5',\n  'IT 308','IT 309','IT 310','IT 311','IT 312','IT Elect 4','SF 6',\n  'CAP 101','SP 101','CAP 102','IT 401','SWT 101','PRAC 101'\n];\n\nconst invalidCodes = subjects.filter(s => s.code && !VALID_CODES.includes(s.code));\n\nreturn [{\n  student_id: parsed.student_id,\n  student_name: parsed.student_name || '',\n  term: parsed.term || '',\n  subjects,\n  validation: {\n    totalSubjects: subjects.length,\n    passedCount: subjects.filter(s => s.passed).length,\n    failedCount: subjects.filter(s => !s.passed).length,\n    invalidCodes: invalidCodes.map(s => s.code),\n    isValid: invalidCodes.length === 0\n  }\n}];"
+      },
+      "id": "Normalize",
+      "name": "Normalize & Validate",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1080, 300],
+      "notes": "Normalize grade data, validate course codes against BSIT curriculum, mark pass/fail (>=75)"
+    },
+    {
+      "parameters": {
+        "functionCode": "// ============================================================\\n// Post-normalization validation + notifications\\n// - Enforce grade range 0-100\\n// - Pass = 75 and above; Fail = 74 and below\\n// - If OCR was used, add warning to recommend manual confirmation\\n// ============================================================\\n\\nconst data = $input.first().json;\\nconst inputType = (($node['Webhook Input'] && $node['Webhook Input'].json && $node['Webhook Input'].json.body && $node['Webhook Input'].json.body.inputType) || '').toLowerCase();\\nconst isOcr = inputType === 'ocr';\\nconst PASSING = 75;\\n\\nif (data.error) {\\n  data.notifications = data.notifications || [];\\n  if (isOcr) {\\n    data.notifications.push({ type: 'warning', message: 'OCR was selected but errors occurred. Recommend manual grade input for best accuracy (0-100, 75+ passing).' });\\n  }\\n  return [data];\\n}\\n\\nconst subjects = Array.isArray(data.subjects) ? data.subjects : [];\\nconst gradeIssues = [];\\n\\nconst normalizedSubjects = subjects.map(s => {\\n  const gradeNum = Number(s.grade);\\n  let finalGrade = Number.isFinite(gradeNum) ? gradeNum : 0;\\n  if (finalGrade < 0 || finalGrade > 100) {\\n    gradeIssues.push({ code: s.code, grade: s.grade, issue: 'Grade out of range (0-100)' });\\n    finalGrade = Math.max(0, Math.min(100, finalGrade));\\n  }\\n  finalGrade = Math.round(finalGrade);\\n  return { ...s, grade: finalGrade, passed: finalGrade >= PASSING };\\n});\\n\\ndata.subjects = normalizedSubjects;\\nconst passedCount = normalizedSubjects.filter(s => s.passed).length;\\nconst failedCount = normalizedSubjects.length - passedCount;\\n\\ndata.validation = data.validation || {};\\ndata.validation.passedCount = passedCount;\\ndata.validation.failedCount = failedCount;\\ndata.validation.gradeIssues = gradeIssues;\\n\\nconst notifications = [];\\nif (isOcr) {\\n  notifications.push({ type: 'warning', message: 'OCR results may be inaccurate. Please review and manually encode/confirm grades for best accuracy (0-100 scale, 75+ passing).' });\\n}\\nif (gradeIssues.length > 0) {\\n  notifications.push({ type: 'warning', message: 'Some grades were auto-corrected to the 0-100 range. Affected: ' + gradeIssues.map(g => g.code).join(', ') });\\n}\\n\\ndata.notifications = notifications;\\nreturn [data];"
+      },
+      "id": "PostNormalize",
+      "name": "Post-Normalize Checks",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1190, 300],
+      "notes": "Adds OCR warning notification, validates grade range 0-100, recomputes pass/fail using 75 threshold"
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "=http://localhost:3000/api/evaluation/enrollment-recommendation",
+        "jsonParameters": true,
+        "options": {},
+        "headerParametersJson": "{ \"Authorization\": \"Bearer {{$node.Webhook.json.headers.authorization}}\", \"Content-Type\": \"application/json\" }",
+        "bodyParametersJson": "{ \"studentId\": \"={{$json.student_id}}\" }"
+      },
+      "id": "EvalTrackAPI",
+      "name": "Call EvalTrack Engine",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1320, 300],
+      "notes": "Call the EvalTrack enrollment engine API for rule-based recommendations"
+    },
+    {
+      "parameters": {
+        "functionCode": "// ============================================================\n// EvalTrack - Complete Enrollment Recommendation Builder\n// Combines: normalized grade data + EvalTrack API response\n// Fallback: full rule engine if API is unavailable\n// ============================================================\n\nconst apiResult = $input.first().json;\nconst normalized = $('Post-Normalize Checks').first().json;\n\n// If API returned a valid result, enhance and return it\nif (apiResult && apiResult.student && apiResult.recommendation) {\n  const rec = apiResult.recommendation;\n  const prog = apiResult.progression;\n  const summer = apiResult.summerEligibility;\n  const summary = apiResult.summary;\n\n  return [{\n    notifications: normalized.notifications || [],\n    student: apiResult.student,\n    grades: {\n      totalSubjects: normalized.validation.totalSubjects,\n      passed: normalized.validation.passedCount,\n      failed: normalized.validation.failedCount,\n      subjects: normalized.subjects\n    },\n    progression: {\n      targetSemester: prog.targetSemester,\n      canProgressFully: prog.canProgressFully,\n      reason: prog.reason\n    },\n    recommendation: {\n      eligibleSubjects: rec.eligibleSubjects.map(s => ({\n        code: s.code,\n        title: s.title,\n        units: s.units,\n        reason: s.reason\n      })),\n      blockedSubjects: rec.blockedSubjects.map(s => ({\n        code: s.code,\n        title: s.title,\n        reason: s.reason,\n        missingPrereqs: s.missingPrereqs\n      })),\n      retakeRequired: rec.retakeRequired.map(s => ({\n        code: s.code,\n        title: s.title,\n        previousGrade: s.previousGrade,\n        priority: s.priority,\n        blockingCourses: s.blockingCourses,\n        reason: s.reason\n      })),\n      catchUpSubjects: rec.catchUpSubjects.map(s => ({\n        code: s.code,\n        title: s.title,\n        units: s.units,\n        fromSemester: s.fromSemester,\n        reason: s.reason\n      })),\n      totalEligibleUnits: rec.totalEligibleUnits\n    },\n    summerEligibility: {\n      canTakeSummer: summer.canTakeSummer,\n      eligibleCourses: summer.eligibleCourses || [],\n      reason: summer.reason,\n      missingRequirements: summer.missingRequirements || []\n    },\n    summary: {\n      totalPassed: summary.totalPassed,\n      totalFailed: summary.totalFailed,\n      eligibleCount: summary.eligibleCount,\n      blockedCount: summary.blockedCount,\n      retakeCount: summary.retakeCount,\n      canEnrollFullLoad: summary.canEnrollFullLoad,\n      delayWarning: summary.delayWarning || []\n    }\n  }];\n}\n\n// ============================================================\n// FALLBACK: Full rule engine if EvalTrack API is unavailable\n// This is the COMPLETE logic matching enrollmentEngine.js\n// ============================================================\n\nconst PASSING_GRADE = 75;\n\n// Full BSIT prerequisite map from curriculum\nconst PREREQUISITES = {\n  'IT 103': ['IT 102'],\n  'IT 104': ['IT 101'],\n  'IT 105': ['IT 102'],\n  'NSTP 2': ['NSTP 1'],\n  'PE 2': ['PE 1'],\n  'SF 2': ['SF 1'],\n  'IT 201': ['IT 103'],\n  'IT 202': ['IT 101'],\n  'IT Elect 1': ['IT 103'],\n  'IT Elect 2': ['IT 101'],\n  'PE 3': ['PE 2'],\n  'SF 3': ['SF 1'],\n  'IT 206': ['IT 103'],\n  'IT 207': ['IT 101'],\n  'IT Elect 3': ['IT 103'],\n  'PE 4': ['IT 101'],\n  'IT 301': ['IT 203'],\n  'IT 302': ['IT 203'],\n  'IT 303': ['IT 203'],\n  'IT 304': ['IT 205'],\n  'IT 305': ['IT 206'],\n  'IT 306': ['IT 205'],\n  'SF 5': ['SF 1'],\n  'IT 308': ['IT 304'],\n  'IT 309': ['IT 303'],\n  'IT 310': ['IT 301'],\n  'IT 312': ['IT 303'],\n  'IT Elect 4': ['IT 302'],\n  'SF 6': ['SF 1'],\n  'CAP 101': ['STANDING_3'],\n  'SP 101': ['STANDING_3'],\n  'CAP 102': ['CAP 101'],\n  'IT 401': ['IT 308'],\n  'PRAC 101': ['CAP 101', 'IT 308']\n};\n\n// Semester progression order\nconst SEMESTER_ORDER = [\n  { year: 1, semester: '1st' },\n  { year: 1, semester: '2nd' },\n  { year: 2, semester: '1st' },\n  { year: 2, semester: '2nd' },\n  { year: 3, semester: '1st' },\n  { year: 3, semester: '2nd' },\n  { year: 3, semester: 'Summer' },\n  { year: 4, semester: '1st' },\n  { year: 4, semester: '2nd' }\n];\n\n// Full curriculum subjects by semester\nconst CURRICULUM = {\n  '1-1st': ['GE 10','GE 11','GE 4','GE 5','GE 9','IT 101','IT 102','NSTP 1','PE 1','SF 1'],\n  '1-2nd': ['GE 1','GE 2','GE 3','IT 103','IT 104','IT 105','NSTP 2','PE 2','SF 2'],\n  '2-1st': ['GE 6','GE 7','GE 8','IT 201','IT 202','IT Elect 1','IT Elect 2','PE 3','SF 3'],\n  '2-2nd': ['IT 203','IT 204','IT 205','IT 206','IT 207','IT Elect 3','PE 4','SF 4'],\n  '3-1st': ['GE 12','IT 301','IT 302','IT 303','IT 304','IT 305','IT 306','IT 307','SF 5'],\n  '3-2nd': ['IT 308','IT 309','IT 310','IT 311','IT 312','IT Elect 4','SF 6'],\n  '3-Summer': ['CAP 101','SP 101'],\n  '4-1st': ['CAP 102','IT 401','SWT 101'],\n  '4-2nd': ['PRAC 101']\n};\n\nconst COURSE_INFO = {\n  'GE 10': { title: 'Environmental Science', units: 3.0, type: 'GE' },\n  'GE 11': { title: 'The Entrepreneurial Mind', units: 3.0, type: 'GE' },\n  'GE 4': { title: 'Readings in Philippine History', units: 3.0, type: 'GE' },\n  'GE 5': { title: 'The Contemporary World', units: 3.0, type: 'GE' },\n  'GE 9': { title: 'Life and Works of Rizal', units: 3.0, type: 'GE' },\n  'IT 101': { title: 'Introduction to Computing', units: 3.0, type: 'IT' },\n  'IT 102': { title: 'Computer Programming 1', units: 3.0, type: 'IT' },\n  'NSTP 1': { title: 'National Service Training Program I', units: 3.0, type: 'NSTP' },\n  'PE 1': { title: 'Physical Education 1', units: 2.0, type: 'PE' },\n  'SF 1': { title: 'Student Formation 1', units: 1.0, type: 'SF' },\n  'GE 1': { title: 'Understanding the Self', units: 3.0, type: 'GE' },\n  'GE 2': { title: 'Mathematics in the Modern World', units: 3.0, type: 'GE' },\n  'GE 3': { title: 'Purposive Communication', units: 3.0, type: 'GE' },\n  'IT 103': { title: 'Computer Programming 2', units: 3.0, type: 'IT' },\n  'IT 104': { title: 'Introduction to HCI', units: 3.0, type: 'IT' },\n  'IT 105': { title: 'Discrete Mathematics 1', units: 3.0, type: 'IT' },\n  'NSTP 2': { title: 'National Service Training Program II', units: 3.0, type: 'NSTP' },\n  'PE 2': { title: 'Physical Education 2', units: 2.0, type: 'PE' },\n  'SF 2': { title: 'Student Formation 2', units: 1.0, type: 'SF' },\n  'GE 6': { title: 'Art Appreciation', units: 3.0, type: 'GE' },\n  'GE 7': { title: 'Science, Technology and Society', units: 3.0, type: 'GE' },\n  'GE 8': { title: 'Ethics', units: 3.0, type: 'GE' },\n  'IT 201': { title: 'Data Structures and Algorithms', units: 3.0, type: 'IT' },\n  'IT 202': { title: 'Networking 1', units: 3.0, type: 'IT' },\n  'IT Elect 1': { title: 'Object-Oriented Programming', units: 3.0, type: 'IT Elect' },\n  'IT Elect 2': { title: 'Platform Technologies', units: 3.0, type: 'IT Elect' },\n  'PE 3': { title: 'Physical Education 3', units: 2.0, type: 'PE' },\n  'SF 3': { title: 'Student Formation 3', units: 1.0, type: 'SF' },\n  'IT 203': { title: 'Information Management', units: 3.0, type: 'IT' },\n  'IT 204': { title: 'Quantitative Methods', units: 3.0, type: 'IT' },\n  'IT 205': { title: 'Integrative Programming & Technologies', units: 3.0, type: 'IT' },\n  'IT 206': { title: 'Networking 2', units: 3.0, type: 'IT' },\n  'IT 207': { title: 'Multimedia', units: 3.0, type: 'IT' },\n  'IT Elect 3': { title: 'Web Systems and Technologies 1', units: 3.0, type: 'IT Elect' },\n  'PE 4': { title: 'Physical Education 4', units: 3.0, type: 'PE' },\n  'SF 4': { title: 'Student Formation 4', units: 1.0, type: 'SF' },\n  'GE 12': { title: 'Reading Visual Art', units: 3.0, type: 'GE' },\n  'IT 301': { title: 'Advanced Database Systems', units: 3.0, type: 'IT' },\n  'IT 302': { title: 'System Integration and Architecture', units: 3.0, type: 'IT' },\n  'IT 303': { title: 'Event-Driven Programming', units: 3.0, type: 'IT' },\n  'IT 304': { title: 'Information Assurance and Security 1', units: 3.0, type: 'IT' },\n  'IT 305': { title: 'Mobile Application Development', units: 3.0, type: 'IT' },\n  'IT 306': { title: 'Game Development', units: 3.0, type: 'IT' },\n  'IT 307': { title: 'Web Systems and Technologies 2', units: 3.0, type: 'IT' },\n  'SF 5': { title: 'Student Formation 5', units: 1.0, type: 'SF' },\n  'IT 308': { title: 'Information Assurance and Security 2', units: 3.0, type: 'IT' },\n  'IT 309': { title: 'Application Development & Emerging Technologies', units: 3.0, type: 'IT' },\n  'IT 310': { title: 'Data Science and Analytics', units: 3.0, type: 'IT' },\n  'IT 311': { title: 'Technopreneurship', units: 3.0, type: 'IT' },\n  'IT 312': { title: 'Embedded Systems', units: 3.0, type: 'IT' },\n  'IT Elect 4': { title: 'System Integration and Architecture 2', units: 3.0, type: 'IT Elect' },\n  'SF 6': { title: 'Student Formation 6', units: 1.0, type: 'SF' },\n  'CAP 101': { title: 'Capstone Project & Research 1', units: 3.0, type: 'CAP' },\n  'SP 101': { title: 'Social and Professional Issues', units: 3.0, type: 'SP' },\n  'CAP 102': { title: 'Capstone Project & Research 2', units: 3.0, type: 'CAP' },\n  'IT 401': { title: 'Systems Administration and Maintenance', units: 3.0, type: 'IT' },\n  'SWT 101': { title: 'ICT Seminar & Workshop', units: 3.0, type: 'SWT' },\n  'PRAC 101': { title: 'Practicum (486 Hours)', units: 6.0, type: 'PRAC' }\n};\n\n// Build grade map from normalized data\nconst gradeMap = {};\nconst passedSubjects = [];\nconst failedSubjects = [];\n\nfor (const s of normalized.subjects) {\n  if (s.code) {\n    gradeMap[s.code] = s.grade;\n    if (s.passed) {\n      passedSubjects.push(s.code);\n    } else {\n      failedSubjects.push({ code: s.code, grade: s.grade, title: s.title });\n    }\n  }\n}\n\n// ---- PREREQUISITE CHECKING ----\nfunction canTakeCourse(courseCode) {\n  const prereqs = PREREQUISITES[courseCode] || [];\n  if (prereqs.length === 0) return { canTake: true, reason: 'No prerequisites', missing: [] };\n  \n  const missing = [];\n  for (const prereq of prereqs) {\n    if (prereq.startsWith('STANDING_')) {\n      const requiredYear = parseInt(prereq.replace('STANDING_', ''));\n      // Estimate year level from passed subjects\n      let estimatedYear = 1;\n      if (passedSubjects.length >= 40) estimatedYear = 4;\n      else if (passedSubjects.length >= 30) estimatedYear = 3;\n      else if (passedSubjects.length >= 15) estimatedYear = 2;\n      if (estimatedYear < requiredYear) {\n        missing.push({ code: prereq, type: 'standing', required: requiredYear, current: estimatedYear });\n      }\n      continue;\n    }\n    const grade = gradeMap[prereq];\n    if (grade === undefined) {\n      missing.push({ code: prereq, type: 'not_taken' });\n    } else if (grade < PASSING_GRADE) {\n      missing.push({ code: prereq, type: 'failed', grade });\n    }\n  }\n  \n  if (missing.length === 0) return { canTake: true, reason: 'All prerequisites satisfied', missing: [] };\n  return { canTake: false, reason: missing.map(m => {\n    if (m.type === 'standing') return `Requires ${m.required}rd Year Standing`;\n    if (m.type === 'not_taken') return `Prerequisite ${m.code} not yet taken`;\n    return `Prerequisite ${m.code} not passed (grade: ${m.grade})`;\n  }).join('; '), missing };\n}\n\n// ---- AUTO-PROGRESSION ----\nlet lastAttemptedSemester = null;\nlet lastFullyPassedSemester = null;\n\nfor (const sem of SEMESTER_ORDER) {\n  const key = `${sem.year}-${sem.semester}`;\n  const semCourses = CURRICULUM[key] || [];\n  if (semCourses.length === 0) continue;\n  \n  const hasAttempted = semCourses.some(c => gradeMap[c] !== undefined);\n  if (hasAttempted) {\n    lastAttemptedSemester = sem;\n    const allPassed = semCourses.every(c => passedSubjects.includes(c));\n    if (allPassed) lastFullyPassedSemester = sem;\n  } else if (lastAttemptedSemester) {\n    break;\n  }\n}\n\nlet targetYear, targetSemester;\nif (lastAttemptedSemester) {\n  const lastIdx = SEMESTER_ORDER.findIndex(s =>\n    s.year === lastAttemptedSemester.year && s.semester === lastAttemptedSemester.semester\n  );\n  const nextIdx = lastIdx + 1;\n  if (nextIdx < SEMESTER_ORDER.length) {\n    targetYear = SEMESTER_ORDER[nextIdx].year;\n    targetSemester = SEMESTER_ORDER[nextIdx].semester;\n  } else {\n    targetYear = lastAttemptedSemester.year;\n    targetSemester = lastAttemptedSemester.semester;\n  }\n} else {\n  targetYear = 1;\n  targetSemester = '1st';\n}\n\n// ---- GENERATE RECOMMENDATIONS ----\nconst targetKey = `${targetYear}-${targetSemester}`;\nconst targetCourses = CURRICULUM[targetKey] || [];\n\nconst eligible = [];\nconst blocked = [];\n\nfor (const code of targetCourses) {\n  const grade = gradeMap[code];\n  // Skip already passed\n  if (grade !== undefined && grade >= PASSING_GRADE) continue;\n  \n  const result = canTakeCourse(code);\n  const info = COURSE_INFO[code] || { title: '', units: 0 };\n  \n  if (result.canTake) {\n    eligible.push({ code, title: info.title, units: info.units, reason: result.reason });\n  } else {\n    blocked.push({ code, title: info.title, reason: result.reason, missingPrereqs: result.missing });\n  }\n}\n\n// ---- RETAKE LIST ----\nconst retakeRequired = failedSubjects.map(f => {\n  const info = COURSE_INFO[f.code] || { title: f.title, units: 0 };\n  // Find what this blocks\n  const blockingCourses = Object.entries(PREREQUISITES)\n    .filter(([_, prereqs]) => prereqs.includes(f.code))\n    .map(([code]) => code);\n  return {\n    code: f.code,\n    title: info.title,\n    previousGrade: f.grade,\n    priority: blockingCourses.length > 0 ? 'HIGH' : 'MEDIUM',\n    blockingCourses,\n    reason: blockingCourses.length > 0\n      ? `Failed (grade: ${f.grade}). Blocks: ${blockingCourses.join(', ')}. MUST retake.`\n      : `Failed (grade: ${f.grade}). Must retake.`\n  };\n}).sort((a, b) => {\n  if (a.priority === 'HIGH' && b.priority !== 'HIGH') return -1;\n  if (a.priority !== 'HIGH' && b.priority === 'HIGH') return 1;\n  return b.blockingCourses.length - a.blockingCourses.length;\n});\n\n// ---- SUMMER ELIGIBILITY ----\nlet summerEligibility = { canTakeSummer: false, reason: '', eligibleCourses: [], missingRequirements: [] };\n\nif (targetSemester === 'Summer' || targetYear >= 3) {\n  // Check 3rd year major subjects (IT + IT Elect types)\n  const majorTypes = ['IT', 'IT Elect'];\n  const thirdYearMajor = [\n    ...CURRICULUM['3-1st'].filter(c => majorTypes.some(t => (COURSE_INFO[c]?.type || '').includes(t))),\n    ...CURRICULUM['3-2nd'].filter(c => majorTypes.some(t => (COURSE_INFO[c]?.type || '').includes(t)))\n  ];\n  \n  const missingMajor = thirdYearMajor.filter(c => !passedSubjects.includes(c));\n  \n  if (missingMajor.length > 0) {\n    summerEligibility = {\n      canTakeSummer: false,\n      reason: `Cannot enroll in Summer. Must pass all 3rd Year major subjects. Missing: ${missingMajor.join(', ')}`,\n      eligibleCourses: [],\n      missingRequirements: missingMajor.map(c => ({ code: c, title: COURSE_INFO[c]?.title || '' }))\n    };\n  } else {\n    // Check summer courses individually\n    const summerCourses = CURRICULUM['3-Summer'] || [];\n    const eligibleSummer = [];\n    for (const code of summerCourses) {\n      const result = canTakeCourse(code);\n      if (result.canTake) {\n        eligibleSummer.push({ code, title: COURSE_INFO[code]?.title || '', units: COURSE_INFO[code]?.units || 0 });\n      }\n    }\n    summerEligibility = {\n      canTakeSummer: eligibleSummer.length > 0,\n      reason: eligibleSummer.length > 0 ? 'Eligible for Summer. All 3rd Year major subjects passed.' : 'Not eligible.',\n      eligibleCourses: eligibleSummer,\n      missingRequirements: []\n    };\n  }\n}\n\n// ---- DELAY WARNINGS ----\nconst delayWarning = [];\nconst criticalChain = ['IT 102','IT 103','IT 201','IT 203','IT 205','IT 301','IT 303','IT 304','IT 308'];\nconst criticalFails = failedSubjects.filter(f => criticalChain.includes(f.code));\nif (criticalFails.length > 0) {\n  delayWarning.push({ type: 'CRITICAL', message: `Critical prerequisite failure(s): ${criticalFails.map(f=>f.code).join(', ')}. This blocks multiple courses and may delay graduation.` });\n}\nif (failedSubjects.length >= 3) {\n  delayWarning.push({ type: 'GRADUATION_DELAY', message: `${failedSubjects.length} failed subject(s). At risk of graduation delay.` });\n}\n\n// ---- TOTAL UNITS ----\nconst totalEligibleUnits = [...eligible, ...retakeRequired].reduce((sum, s) => sum + (s.units || 0), 0);\n\n// ---- FORMAT SEMESTER ----\nfunction fmtSem(y, s) {\n  const yn = { 1: '1st Year', 2: '2nd Year', 3: '3rd Year', 4: '4th Year' };\n  return `${yn[y] || y+' Year'} ${s} Semester`;\n}\n\nreturn [{\n  student: {\n    id: normalized.student_id,\n    name: normalized.student_name,\n    totalPassed: passedSubjects.length,\n    totalFailed: failedSubjects.length\n  },\n  grades: {\n    totalSubjects: normalized.validation.totalSubjects,\n    passed: normalized.validation.passedCount,\n    failed: normalized.validation.failedCount,\n    subjects: normalized.subjects\n  },\n  progression: {\n    targetSemester: { year: targetYear, semester: targetSemester },\n    canProgressFully: failedSubjects.length === 0,\n    reason: failedSubjects.length === 0\n      ? `All subjects passed. Ready for ${fmtSem(targetYear, targetSemester)}.`\n      : `Has ${failedSubjects.length} failed subject(s) that block some courses. Must retake first.`\n  },\n  recommendation: {\n    eligibleSubjects: eligible,\n    blockedSubjects: blocked,\n    retakeRequired,\n    catchUpSubjects: [],\n    totalEligibleUnits\n  },\n  summerEligibility,\n  summary: {\n    totalPassed: passedSubjects.length,\n    totalFailed: failedSubjects.length,\n    eligibleCount: eligible.length,\n    blockedCount: blocked.length,\n    retakeCount: retakeRequired.length,\n    canEnrollFullLoad: blocked.length === 0 && retakeRequired.length === 0,\n    delayWarning\n  }\n}];"
+      },
+      "id": "BuildResult",
+      "name": "Build Recommendation",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1520, 300],
+      "notes": "Combine API result with grade data. FULL FALLBACK engine if API unavailable."
+    },
+    {
+      "parameters": {
+        "responseBody": "={{$json}}",
+        "responseCode": 200
+      },
+      "id": "Response",
+      "name": "Return Result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1740, 300],
+      "notes": "Return complete enrollment recommendation"
+    }
+  ],
+  "connections": {
+    "Webhook Input": {
+      "main": [[{ "node": "Input Type Switch", "type": "main", "index": 0 }]]
+    },
+    "Input Type Switch": {
+      "main": [
+        [{ "node": "Prepare OCR Attachment", "type": "main", "index": 0 }],
+        [{ "node": "Normalize & Validate", "type": "main", "index": 0 }]
+      ]
+    },
+    "Prepare OCR Attachment": {
+      "main": [[{ "node": "OCR Extract Text", "type": "main", "index": 0 }]]
+    },
+    "OCR Extract Text": {
+      "main": [[{ "node": "AI Parse OCR Grades", "type": "main", "index": 0 }]]
+    },
+    "AI Parse OCR Grades": {
+      "main": [[{ "node": "Normalize & Validate", "type": "main", "index": 0 }]]
+    },
+    "Normalize & Validate": {
+      "main": [[{ "node": "Post-Normalize Checks", "type": "main", "index": 0 }]]
+    },
+    "Post-Normalize Checks": {
+      "main": [[{ "node": "Call EvalTrack Engine", "type": "main", "index": 0 }]]
+    },
+    "Call EvalTrack Engine": {
+      "main": [[{ "node": "Build Recommendation", "type": "main", "index": 0 }]]
+    },
+    "Build Recommendation": {
+      "main": [[{ "node": "Return Result", "type": "main", "index": 0 }]]
+    }
+  }
+}

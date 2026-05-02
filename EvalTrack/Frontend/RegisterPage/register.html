@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EvalTrack - Register</title>
+  <link rel="icon" type="image/png" href="../icon&logo/logo.png">
+  <link rel="stylesheet" href="register.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+</head>
+<body>
+  <canvas id="particles"></canvas>
+  
+  <div class="login-container">
+    <div class="login-card" style="height: auto; min-height: 700px; max-height: none;">
+      <!-- Left Side (Branding) -->
+      <div class="left-side">
+        <img src="../icon&logo/logo.png" alt="EvalTrack Logo" class="login-logo">
+        <h1>Jose Maria College</h1>
+        <p>Foundation, Inc.</p>
+      </div>
+
+      <!-- Right Side (Form) -->
+      <div class="right-side" style="max-height: 90vh; overflow-y: auto;">
+        <h1>Complete Student Registration</h1>
+        <p>Register directly using your student information and password.</p>
+        <div id="registrationSection" style="display:block;">
+          <div id="error-message" class="error-message" style="display: none;">
+            <i class="fa fa-exclamation-triangle"></i>
+            <span id="error-text"></span>
+          </div>
+          
+          <form id="registerForm" class="login-form">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="id">Student ID</label>
+                <div class="input-wrapper">
+                  <i class="fa fa-id-card input-icon"></i>
+                  <input type="text" id="id" name="id" placeholder="Enter your student ID" required>
+                </div>
+              </div>
+              
+              <div class="form-group">
+                <label for="name">Full Name</label>
+                <div class="input-wrapper">
+                  <i class="fa fa-user input-icon"></i>
+                  <input type="text" id="name" name="name" placeholder="Student full name" required>
+                </div>
+              </div>
+            </div>
+            
+            <div class="form-group">
+              <label for="email">Email Address</label>
+              <div class="input-wrapper">
+                <i class="fa fa-envelope input-icon"></i>
+                <input type="email" id="email" name="email" placeholder="Student email address" required>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="password">Password</label>
+              <div class="input-wrapper">
+                <i class="fa fa-lock input-icon"></i>
+                <input type="password" id="password" name="password" placeholder="Create a password (min 8 chars)" minlength="8" required>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="program">Program</label>
+                <div class="input-wrapper">
+                  <i class="fa fa-graduation-cap input-icon"></i>
+                  <select id="program" name="program" required>
+                    <option value="">Select your program</option>
+                    <option value="BSIT">BSIT</option>
+                    <option value="BSEMC">BSEMC</option>
+                    <option value="BSBA">BSBA</option>
+                    <option value="BSED">BSED</option>
+                  </select>
+                </div>
+              </div>
+              
+              <div class="form-group">
+                <label for="yearLevel">Year Level</label>
+                <div class="input-wrapper">
+                  <i class="fa fa-layer-group input-icon"></i>
+                  <select id="yearLevel" name="yearLevel" required>
+                    <option value="">Select year level</option>
+                    <option value="1">1st Year</option>
+                    <option value="2">2nd Year</option>
+                    <option value="3">3rd Year</option>
+                    <option value="4">4th Year</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="contactNumber">Contact Number (optional)</label>
+              <div class="input-wrapper">
+                <i class="fa fa-phone input-icon"></i>
+                <input type="text" id="contactNumber" name="contactNumber" placeholder="Enter mobile number">
+              </div>
+            </div>
+
+            <button type="submit" class="login-btn">
+              <i class="fa fa-user-plus"></i>
+              Complete Registration
+            </button>
+          </form>
+        </div>
+
+        <div class="login-links" style="margin-top: 24px; text-align:center;">
+          <a href="../LoginPage/login.html" class="register-link">Back to Login</a>
+        </div>
+      </div> <!-- right-side -->
+    </div> <!-- login-card -->
+  </div> <!-- login-container -->
+  
+  <div id="toast-container"></div>
+  
+  <script src="../app.js"></script>
+  <script>
+    function showError(message) {
+      const errorEl = document.getElementById('error-message');
+      const errorText = document.getElementById('error-text');
+      errorText.textContent = message;
+      errorEl.style.display = 'flex';
+    }
+
+    function hideError() {
+      const errorEl = document.getElementById('error-message');
+      if (errorEl) errorEl.style.display = 'none';
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('registerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        hideError();
+
+        const formData = {
+          id: document.getElementById('id').value.trim(),
+          name: document.getElementById('name').value.trim(),
+          email: document.getElementById('email').value.trim(),
+          password: document.getElementById('password').value,
+          role: 'student',
+          program: document.getElementById('program').value,
+          student_type: 'regular',
+          year_level: document.getElementById('yearLevel').value,
+          contact_number: document.getElementById('contactNumber').value.trim()
+        };
+
+        if (!formData.id || !formData.name || !formData.email || !formData.program || !formData.year_level) {
+          showError('Please fill in all required fields.');
+          return;
+        }
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(formData.email)) {
+          showError('Please enter a valid real email address.');
+          return;
+        }
+        if (formData.password.length < 8) {
+          showError('Password must be at least 8 characters.');
+          return;
+        }
+
+        const submitBtn = document.querySelector('.login-btn');
+        const originalText = submitBtn.innerHTML;
+        submitBtn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Saving...';
+        submitBtn.disabled = true;
+
+        try {
+          const result = await register(formData);
+          if (result.success) {
+            sessionStorage.setItem('currentUser', JSON.stringify(result.user));
+            showToast('Registration complete. Redirecting to student portal...', 'success');
+            setTimeout(() => window.location.href = '../StudentPage/student.html', 1000);
+          } else {
+            showError(result.message || 'Registration failed.');
+          }
+        } catch (error) {
+          console.error('Registration error:', error);
+          showError('Connection failed. Please try again.');
+        } finally {
+          submitBtn.innerHTML = originalText;
+          submitBtn.disabled = false;
+        }
+      });
+
+      initParticles();
+    });
+  </script>
+</body>
+</html>

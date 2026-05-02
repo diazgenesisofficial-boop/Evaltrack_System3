@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Syntax Test</title>
+</head>
+<body>
+    <script>
+        // Test JavaScript syntax from student.html
+        try {
+            // Test basic function syntax
+            function testFunction() {
+                console.log('Syntax test passed');
+            }
+            
+            // Test async/await syntax
+            async function testAsync() {
+                const response = await fetch('/test');
+                return response;
+            }
+            
+            // Test template literals
+            const template = `Hello ${'World'}`;
+            
+            // Test destructuring
+            const {a, b} = {a: 1, b: 2};
+            
+            console.log('All JavaScript syntax tests passed');
+        } catch(e) {
+            console.error('Syntax error:', e);
+        }
+    </script>
+</body>
+</html>

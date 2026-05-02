@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EvalTrack - Login</title>
+  <link rel="icon" type="image/png" href="../icon&logo/logo.png">
+  <link rel="stylesheet" href="login.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <style>
+    .role-selector {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .role-btn {
+      flex: 1;
+      padding: 12px;
+      border: 2px solid var(--g200);
+      background: white;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+      transition: all 0.3s ease;w
+    }
+    .role-btn:hover {
+      border-color: var(--p500);
+    }
+    .role-btn.active {
+      background: var(--p600);
+      color: white;
+      border-color: var(--p600);
+    }
+    .login-section {
+      display: none;
+    }
+    .login-section.active {
+      display: block;
+    }
+    .google-btn {
+      width: 100%;
+      height: 54px;
+      background-color: #ffffff;
+      color: #3c4043;
+      border: 1px solid #dadce0;
+      border-radius: 16px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .google-btn:hover {
+      background-color: #f8f9fa;
+      border-color: #d2d4d7;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+    .role-info {
+      background: var(--p50);
+      border-left: 4px solid var(--p600);
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      border-radius: 0 8px 8px 0;
+      font-size: 13px;
+      color: var(--p700);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="particles"></canvas>
+  
+  <div class="login-container">
+    <div class="login-card">
+      <!-- Left Side (Branding) -->
+      <div class="left-side">
+        <div class="branding-content">
+          <img src="../icon&logo/logo.png" alt="EvalTrack Logo" class="login-logo">
+          <h1 class="institution-name">Jose Maria College</h1>
+          <p class="institution-subtitle">Foundation, Inc.</p>
+          <div class="divider"></div>
+          <p class="system-name">EvalTrack System</p>
+          <div class="branding-features">
+            <div class="feature-item">
+              <i class="fa fa-shield-alt"></i>
+              <span>Secure Authentication</span>
+            </div>
+            <div class="feature-item">
+              <i class="fa fa-chart-line"></i>
+              <span>Real-time Analytics</span>
+            </div>
+            <div class="feature-item">
+              <i class="fa fa-users"></i>
+              <span>Unified Portal</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Side (Form) -->
+      <div class="right-side">
+        <div class="form-header">
+          <h1 class="system-title">Welcome Back</h1>
+          <p class="system-subtitle">Access your academic portal securely</p>
+        </div>
+        
+        <!-- Role Selector -->
+        <div class="role-selector">
+          <button type="button" class="role-btn active" data-role="faculty">
+            <i class="fa fa-user-tie"></i> Faculty
+          </button>
+          <button type="button" class="role-btn" data-role="student">
+            <i class="fa fa-graduation-cap"></i> Student
+          </button>
+        </div>
+
+        <!-- Faculty Login Section -->
+        <div id="faculty-section" class="login-section active">
+          <div class="role-info">
+            <i class="fa fa-info-circle"></i> 
+            <div>
+              <strong>Staff Access:</strong> For Admin, Dean, & Program Heads. Use your institutional account.
+            </div>
+          </div>
+          
+          <div id="faculty-error" class="error-message">
+            <i class="fa fa-exclamation-triangle"></i>
+            <span id="faculty-error-text"></span>
+          </div>
+          
+          <form id="facultyLoginForm" class="login-form">
+            <div class="form-group">
+              <label for="faculty-email">Email or Admin ID</label>
+              <div class="input-wrapper">
+                <i class="fa fa-envelope input-icon"></i>
+                <input type="text" id="faculty-email" placeholder="name@jmc.edu.ph" required>
+              </div>
+            </div>
+            
+            <div class="form-group">
+              <label for="faculty-password">Password</label>
+              <div class="input-wrapper">
+                <i class="fa fa-lock input-icon"></i>
+                <input type="password" id="faculty-password" placeholder="••••••••" required>
+                <button type="button" class="password-toggle" data-target="faculty-password" data-icon="faculty-toggleIcon">
+                  <i class="fa fa-eye" id="faculty-toggleIcon"></i>
+                </button>
+              </div>
+              <div id="faculty-caps-warning" class="caps-lock-warning">
+                <i class="fa fa-keyboard"></i> Caps Lock is ON
+              </div>
+            </div>
+
+            <div class="form-options">
+              <label class="remember-me">
+                <input type="checkbox" id="faculty-remember">
+                <span>Remember me</span>
+              </label>
+              <a href="#" id="forgot-password-link" class="forgot-password">Forgot password?</a>
+            </div>
+            
+            <button type="submit" class="login-btn">
+              <span>Sign In</span>
+              <i class="fa fa-arrow-right"></i>
+            </button>
+          </form>
+        </div>
+
+        <!-- Student Login Section -->
+        <div id="student-section" class="login-section">
+          <div class="role-info">
+            <i class="fa fa-info-circle"></i>
+            <div>
+              <strong>Student Access:</strong> Login with your student ID or institutional Google account.
+            </div>
+          </div>
+          
+          <div id="student-error" class="error-message">
+            <i class="fa fa-exclamation-triangle"></i>
+            <span id="student-error-text"></span>
+          </div>
+
+          <form id="studentLoginForm" class="login-form">
+            <div class="form-group">
+              <label for="student-email">Student ID or Email</label>
+              <div class="input-wrapper">
+                <i class="fa fa-id-card input-icon"></i>
+                <input type="text" id="student-email" placeholder="2024-00001" required>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="student-password">Password</label>
+              <div class="input-wrapper">
+                <i class="fa fa-lock input-icon"></i>
+                <input type="password" id="student-password" placeholder="••••••••" required>
+                <button type="button" class="password-toggle" data-target="student-password" data-icon="student-toggleIcon">
+                  <i class="fa fa-eye" id="student-toggleIcon"></i>
+                </button>
+              </div>
+            </div>
+            
+            <button type="submit" class="login-btn">
+              <span>Student Login</span>
+              <i class="fa fa-arrow-right"></i>
+            </button>
+          </form>
+
+          <div class="auth-divider">
+            <span>OR CONTINUE WITH</span>
+          </div>
+
+          <button type="button" id="google-signin-btn" class="google-btn">
+            <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" class="google-icon">
+            <span>Sign in with Google</span>
+          </button>
+
+          <div class="student-links">
+            <p>New student? <a href="/register">Create an account</a></p>
+          </div>
+        </div>
+
+        <div class="login-footer">
+          <a href="#" class="help-link">
+            <i class="fa fa-question-circle"></i> Need help accessing your account?
+          </a>
+        </div>
+      </div> <!-- right-side -->
+    </div> <!-- login-card -->
+  </div> <!-- login-container -->
+  
+  <div id="toast-container"></div>
+  
+  <script src="/config.js"></script>
+  <script src="../auth-manager.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="login.js"></script>
+  <script>
+    // Show login message if exists (from expired session)
+    const loginMessage = sessionStorage.getItem('loginMessage');
+    if (loginMessage) {
+      console.log('📢 Login message:', loginMessage);
+      setTimeout(() => {
+        showToast(loginMessage, 'info');
+        sessionStorage.removeItem('loginMessage');
+      }, 500);
+    }
+    
+    // Note: Role switcher, password toggle, form handlers, error handling, 
+    // and toast notifications are all in login.js - no duplicates needed here
+  </script>
+</body>
+</html>

@@ -1,0 +1,2255 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EvalTrack — Student Portal</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=DM+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="student.css">
+  <link rel="icon" type="image/png" href="../icon&logo/logo.png">
+  <link rel="stylesheet" href="messenger.css">
+  <!-- Socket.IO is optional; messenger falls back to polling -->
+</head>
+
+<body>
+  <canvas id="particles"></canvas>
+
+  <!-- ══ SIDEBAR ══ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <img class="sidebar-logo-img" src="../icon&logo/logo.png" alt="JMC">
+      <div>
+        <div class="sidebar-brand">EvalTrack</div>
+        <div class="sidebar-brand-sub">Student Portal</div>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-label">Academic</div>
+      <button class="nav-link active" data-sec="dashboard">
+        <span class="ni"><i class="fa fa-house"></i></span>
+        <span>Dashboard</span>
+      </button>
+      <button class="nav-link" data-sec="grades">
+        <span class="ni"><i class="fa fa-chart-line"></i></span>
+        <span>My Grades</span>
+      </button>
+      <button class="nav-link" data-sec="enrollment">
+        <span class="ni"><i class="fa fa-graduation-cap"></i></span>
+        <span>Enrollment</span>
+      </button>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-label">Tools</div>
+      <button class="nav-link" data-sec="messages">
+        <span class="ni"><i class="fa fa-comments"></i></span>
+        <span>Messages</span>
+        <span class="nbadge" id="msg-badge" style="display:none">·</span>
+      </button>
+      <button class="nav-link" onclick="openAIChatbot('Student Assistant', 'Hello! I\'m your AI assistant. I can help you with your studies, answer questions about your courses, and provide academic guidance. How can I help you today?')">
+        <span class="ni"><i class="fa fa-robot"></i></span>
+        <span>AI Assistant</span>
+      </button>
+      <button class="nav-link" data-sec="profile">
+        <span class="ni"><i class="fa fa-user"></i></span>
+        <span>Profile</span>
+      </button>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="sidebar-user-card">
+        <div class="user-avatar" id="user-avatar">S</div>
+        <div style="overflow:hidden;flex:1;">
+          <div class="user-name" id="sidebar-name">Loading...</div>
+          <div class="user-role">Student</div>
+        </div>
+      </div>
+      <button class="btn-signout" onclick="logout()">
+        <i class="fa fa-right-from-bracket"></i> Sign Out
+      </button>
+    </div>
+  </aside>
+
+  <!-- ══ TOPBAR ══ -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="mob-toggle" id="mob-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">
+        <i class="fa fa-bars"></i>
+      </button>
+      <div class="topbar-breadcrumb">
+        <span class="topbar-crumb"><i class="fa fa-school"></i> JMC</span>
+        <i class="fa fa-chevron-right" style="font-size:9px;color:var(--g300);"></i>
+        <span class="topbar-page" id="topbar-title">Dashboard</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="tb-pill">
+        <span class="status-dot"></span>
+        <span id="tb-user-name">Loading</span>
+      </div>
+      <div class="tb-time" id="tb-clock"></div>
+    </div>
+  </header>
+
+  <!-- ══ MAIN ══ -->
+  <main class="main-wrap">
+
+    <!-- ── 1. DASHBOARD ── -->
+    <section id="dashboard" class="section active">
+      <div class="ph">
+        <div>
+          <div class="ph-title">Student Dashboard</div>
+          <div class="ph-sub">Welcome back! Here's your academic overview</div>
+        </div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-icon si-blue"><i class="fa fa-book"></i></div>
+          <div class="stat-content">
+            <div class="stat-value" id="total-subjects">0</div>
+            <div class="stat-label">Current Subjects</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon si-green"><i class="fa fa-chart-line"></i></div>
+          <div class="stat-content">
+            <div class="stat-value" id="average-grade">0%</div>
+            <div class="stat-label">Average Grade</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon si-purple"><i class="fa fa-trophy"></i></div>
+          <div class="stat-content">
+            <div class="stat-value" id="passing-rate">0%</div>
+            <div class="stat-label">Pass Rate</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon si-amber"><i class="fa fa-calendar"></i></div>
+          <div class="stat-content">
+            <div class="stat-value" id="current-semester">-</div>
+            <div class="stat-label">Current Semester</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <div class="card-title"><i class="fa fa-bell"></i> Recent Announcements</div>
+            <div class="card-sub">Latest updates and notifications</div>
+          </div>
+        </div>
+        <div id="announcements-list" class="empty-state">
+          <i class="fa fa-bullhorn fa-2x"></i>
+          <p>No announcements at this time</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 2. MY GRADES ── -->
+    <section id="grades" class="section">
+      <div class="ph">
+        <div>
+          <div class="ph-title">My Grades</div>
+          <div class="ph-sub">View your academic performance and grades</div>
+        </div>
+      </div>
+
+      <div class="card enhanced-card">
+        <div class="card-hd enhanced-header">
+          <div class="header-content">
+            <div class="card-title">
+              <i class="fa fa-chart-bar"></i>
+              <span>Grade Report</span>
+            </div>
+            <div class="card-sub" id="grades-summary">Loading grades...</div>
+          </div>
+          <div class="grade-filters">
+            <select id="semester-filter" class="form-control enhanced-select">
+              <option value="">All Semesters</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="grades-table">
+            <thead>
+              <tr>
+                <th>Subject Code</th>
+                <th>Subject Name</th>
+                <th>Semester</th>
+                <th>Grade</th>
+                <th>Status</th>
+                <th>Remarks</th>
+              </tr>
+            </thead>
+            <tbody id="grades-tbody" class="loading-state">
+              <tr>
+                <td colspan="6">
+                  <i class="fa fa-spinner fa-spin"></i> Loading grades...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 3. ENROLLMENT ── -->
+    <section id="enrollment" class="section">
+      <div class="ph">
+        <div>
+          <div class="ph-title">Enrollment Status</div>
+          <div class="ph-sub">Manage your enrollment and academic records</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <div class="card-title"><i class="fa fa-graduation-cap"></i> Current Enrollment</div>
+            <div class="card-sub">Your active academic enrollment details</div>
+          </div>
+        </div>
+        <div id="enrollment-details" class="loading-state">
+          <i class="fa fa-user-graduate fa-2x"></i>
+          <p>Loading enrollment information...</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <div class="card-title"><i class="fa fa-book-open"></i> Prospectus</div>
+            <div class="card-sub">Your program curriculum and subjects</div>
+          </div>
+        </div>
+        <div class="enroll-tabs">
+          <button class="enroll-tab active" data-year="1">1st Year</button>
+          <button class="enroll-tab" data-year="2">2nd Year</button>
+          <button class="enroll-tab" data-year="3">3rd Year</button>
+          <button class="enroll-tab" data-year="4">4th Year</button>
+        </div>
+        <div class="semester-tabs" id="semester-tabs">
+          <button class="semester-tab active" data-sem="1">1st Semester</button>
+          <button class="semester-tab" data-sem="2">2nd Semester</button>
+        </div>
+        <div id="prospectus-content" class="loading-state">
+          <i class="fa fa-book fa-2x"></i>
+          <p>Loading prospectus...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 4. MESSAGES ── -->
+    <section id="messages" class="section">
+      <div class="ph">
+        <div>
+          <div class="ph-title">Messages</div>
+          <div class="ph-sub">Chat with your instructors and program head</div>
+        </div>
+      </div>
+
+      <!-- Professional Messenger -->
+      <div class="card" style="padding: 60px 20px; text-align: center; background: white; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); margin-top: 24px;">
+        <div style="width: 80px; height: 80px; background: #f5f3ff; border-radius: 24px; display: flex; align-items: center; justify-content: center; margin: 0 auto 24px;">
+          <i class="fa fa-comments" style="font-size: 32px; color: #7c3aed;"></i>
+        </div>
+        <h3 style="font-size: 24px; font-weight: 800; color: #1e1a48; margin-bottom: 12px;">Student Messaging Coming Soon</h3>
+        <p style="font-size: 15px; color: #64748b; max-width: 400px; margin: 0 auto; line-height: 1.6;">
+          Connect directly with your instructors and the program head. This feature is launching soon!
+        </p>
+      </div>
+    </section>
+
+    <!-- ── 5. PROFILE ── -->
+    <section id="profile" class="section">
+      <div class="ph">
+        <div>
+          <div class="ph-title">My Profile</div>
+          <div class="ph-sub">Manage your personal information and account settings</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <div class="card-title"><i class="fa fa-user"></i> Personal Information</div>
+            <div class="card-sub">Your academic and personal details</div>
+          </div>
+        </div>
+        <div id="profile-info" class="loading-state">
+          <i class="fa fa-user-circle fa-2x"></i>
+          <p>Loading profile information...</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <div class="card-title"><i class="fa fa-cog"></i> Account Settings</div>
+            <div class="card-sub">Manage your account preferences</div>
+          </div>
+        </div>
+        <div class="settings-grid">
+          <div class="setting-item">
+            <div class="setting-label">Change Password</div>
+            <button class="btn btn-primary" onclick="showChangePassword()">
+              <i class="fa fa-key"></i> Update Password
+            </button>
+          </div>
+          <div class="setting-item">
+            <div class="setting-label">Email Notifications</div>
+            <label class="switch">
+              <input type="checkbox" id="email-notifications" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toast-container"></div>
+
+  <!-- AI CHATBOT MODAL -->
+  <div class="chat-overlay" id="ai-chatbot-overlay">
+    <div class="chat-modal-box">
+      <div class="chat-modal-header">
+        <div class="chat-modal-title">
+          <i class="fa fa-robot"></i>
+          <span id="chatbot-title">AI Assistant</span>
+          <span class="ai-dot"></span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="chat-modal-btn" onclick="clearChatHistory()" title="Clear chat history"
+            style="position:static;background:none;color:var(--p600);font-size:18px;margin-right:4px;">
+            <i class="fa fa-history"></i>
+          </button>
+          <button class="chat-modal-close" onclick="document.getElementById('ai-chatbot-overlay').style.display='none'">
+            <i class="fa fa-times"></i>
+          </button>
+        </div>
+      </div>
+      <div class="chat-modal-msgs" id="chatbot-messages"></div>
+      <div class="chat-modal-input-row">
+        <input type="text" id="chatbot-input" class="fc" style="flex:1;" placeholder="Ask anything...">
+        <button class="btn btn-primary" id="chatbot-send-btn" style="padding:9px 16px;">
+          <i class="fa fa-paper-plane"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Change Password Modal -->
+  <div class="modal" id="change-password-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Change Password</h3>
+        <button class="modal-close" onclick="closeChangePassword()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="change-password-form">
+          <div class="form-group">
+            <label>Current Password</label>
+            <input type="password" id="current-password" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label>New Password</label>
+            <input type="password" id="new-password" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label>Confirm New Password</label>
+            <input type="password" id="confirm-password" class="form-control" required>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeChangePassword()">Cancel</button>
+        <button class="btn btn-primary" onclick="changePassword()">Update Password</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../app.js"></script>
+  <script>
+    // BSIT Curriculum Prospectus Data
+    window.BSIT_PROSPECTUS = {
+      '1-1': [
+        { code: 'GE 10', title: 'Environmental Science', units: 3, prereq: '-', difficulty: 'Easy', description: 'Explores the natural world and human impact on the environment.', type: 'GE', completed: false },
+        { code: 'GE 11', title: 'The Entrepreneurial Mind', units: 3, prereq: '-', difficulty: 'Medium', description: 'Develops entrepreneurial skills and mindset.', type: 'GE', completed: false },
+        { code: 'GE 4', title: 'Readings in Philippine History', units: 3, prereq: '-', difficulty: 'Easy', description: 'Examines Philippine history and its significance.', type: 'GE', completed: false },
+        { code: 'GE 5', title: 'The Contemporary World', units: 3, prereq: '-', difficulty: 'Medium', description: 'Analyzes global issues and their impact on society.', type: 'GE', completed: false },
+        { code: 'GE 9', title: 'Life and Works of Rizal', units: 3, prereq: '-', difficulty: 'Easy', description: 'Studies the life and works of Jose Rizal.', type: 'GE', completed: false },
+        { code: 'IT 101', title: 'Introduction to Computing', units: 3, prereq: '-', difficulty: 'Easy', description: 'Fundamental concepts of computer science, hardware, software, and basic programming principles.', type: 'Core', completed: false },
+        { code: 'IT 102', title: 'Computer Programming 1', units: 3, prereq: 'IT 101', difficulty: 'Medium', description: 'Introduction to algorithmic thinking and programming using Python or C++.', type: 'Core', completed: false },
+        { code: 'NSTP 1', title: 'National Service Training Program I', units: 3, prereq: '-', difficulty: 'Easy', description: 'Civic consciousness training and community service orientation.', type: 'NSTP', completed: false },
+        { code: 'PE 1', title: 'Physical Education 1', units: 2, prereq: '-', difficulty: 'Easy', description: 'Physical fitness, sports, and wellness activities.', type: 'PE', completed: false },
+        { code: 'SF 1', title: 'Student Formation 1', units: 1, prereq: '-', difficulty: 'Easy', description: 'Personal development and character formation activities.', type: 'Formation', completed: false }
+      ],
+      '1-2': [
+        { code: 'GE 1', title: 'Understanding the Self', units: 3, prereq: '-', difficulty: 'Easy', description: 'Explores the nature of identity, consciousness, and self-understanding through philosophical and psychological perspectives.', type: 'GE', completed: false },
+        { code: 'GE 2', title: 'Mathematics in the Modern World', units: 3, prereq: '-', difficulty: 'Medium', description: 'Applies mathematical concepts to real-world problems including statistics, finance, and logical reasoning.', type: 'GE', completed: false },
+        { code: 'GE 3', title: 'Purposive Communication', units: 3, prereq: '-', difficulty: 'Easy', description: 'Develops effective communication skills for personal and professional purposes.', type: 'GE', completed: false },
+        { code: 'IT 103', title: 'Computer Programming 2', units: 3, prereq: 'IT 102', difficulty: 'Medium', description: 'Advanced programming concepts and data structures.', type: 'Core', completed: false },
+        { code: 'IT 104', title: 'Introduction to Human Computer Interaction', units: 3, prereq: 'IT 101', difficulty: 'Easy', description: 'Principles and design of human-computer interaction.', type: 'Core', completed: false },
+        { code: 'IT 105', title: 'Discrete Mathematics 1', units: 3, prereq: 'IT 102', difficulty: 'Medium', description: 'Introduction to discrete mathematics and its applications.', type: 'Core', completed: false },
+        { code: 'NSTP 2', title: 'National Service Training Program II', units: 3, prereq: 'NSTP 1', difficulty: 'Easy', description: 'Continuation of civic consciousness training and community service.', type: 'NSTP', completed: false },
+        { code: 'PE 2', title: 'Physical Education 2', units: 2, prereq: 'PE 1', difficulty: 'Easy', description: 'Advanced physical fitness, sports, and wellness activities.', type: 'PE', completed: false },
+        { code: 'SF 2', title: 'Student Formation 2', units: 1, prereq: 'SF 1', difficulty: 'Easy', description: 'Continuation of personal development and character formation activities.', type: 'Formation', completed: false }
+      ],
+      '2-1': [
+        { code: 'GE 6', title: 'Art Appreciation', units: 3, prereq: '-' },
+        { code: 'GE 7', title: 'Science, Technology and Society', units: 3, prereq: '-' },
+        { code: 'GE 8', title: 'Ethics', units: 3, prereq: '-' },
+        { code: 'IT 201', title: 'Data Structures and Algorithms', units: 3, prereq: 'IT 103' },
+        { code: 'IT 202', title: 'Networking 1', units: 3, prereq: 'IT 101' },
+        { code: 'IT Elect 1', title: 'Object-Oriented Programming', units: 3, prereq: 'IT 103' },
+        { code: 'IT Elect 2', title: 'Platform Technologies', units: 3, prereq: 'IT 101' },
+        { code: 'PE 3', title: 'Physical Education 3', units: 2, prereq: 'PE 2' },
+        { code: 'SF 3', title: 'Student Formation 3', units: 1, prereq: 'SF 1' }
+      ],
+      '2-2': [
+        { code: 'IT 203', title: 'Information Management', units: 3, prereq: '-' },
+        { code: 'IT 204', title: 'Quantitative Methods (Modeling & Simulation)', units: 3, prereq: '-' },
+        { code: 'IT 205', title: 'Integrative Programming & Technologies', units: 3, prereq: '-' },
+        { code: 'IT 206', title: 'Networking 2', units: 3, prereq: 'IT 103' },
+        { code: 'IT 207', title: 'Multimedia', units: 3, prereq: 'IT 101' },
+        { code: 'IT Elect 3', title: 'Web Systems and Technologies 1', units: 3, prereq: 'IT 103' },
+        { code: 'PE 4', title: 'Physical Education 4', units: 3, prereq: 'IT 101' },
+        { code: 'SF 4', title: 'Student Formation 4', units: 1, prereq: '-' }
+      ],
+      '3-1': [
+        { code: 'GE 12', title: 'Reading Visual Art', units: 3, prereq: '-' },
+        { code: 'IT 301', title: 'Advanced Database Systems', units: 3, prereq: 'IT 203' },
+        { code: 'IT 302', title: 'System Integration and Architecture', units: 3, prereq: 'IT 203' },
+        { code: 'IT 303', title: 'Event-Driven Programming', units: 3, prereq: 'IT 203' },
+        { code: 'IT 304', title: 'Information Assurance and Security 1', units: 3, prereq: 'IT 205' },
+        { code: 'IT 305', title: 'Mobile Application Development', units: 3, prereq: 'IT 206' },
+        { code: 'IT 306', title: 'Game Development', units: 3, prereq: 'IT 205' },
+        { code: 'IT 307', title: 'Web Systems and Technologies 2', units: 3, prereq: '-' },
+        { code: 'SF 5', title: 'Student Formation 5', units: 1, prereq: 'SF 1' }
+      ],
+      '3-2': [
+        { code: 'IT 308', title: 'Information Assurance and Security 2', units: 3, prereq: 'IT 304' },
+        { code: 'IT 309', title: 'Application Development & Emerging Technologies', units: 3, prereq: 'IT 303' },
+        { code: 'IT 310', title: 'Data Science and Analytics', units: 3, prereq: 'IT 301' },
+        { code: 'IT 311', title: 'Technopreneurship', units: 3, prereq: '-' },
+        { code: 'IT 312', title: 'Social Issues and Professional Practice', units: 3, prereq: '-' },
+        { code: 'IT Elect 4', title: 'Systems Administration', units: 3, prereq: 'IT 304' },
+        { code: 'IT Elect 5', title: 'IT Research Methods', units: 3, prereq: '-' },
+        { code: 'SF 6', title: 'Student Formation 6', units: 1, prereq: '-' }
+      ],
+      '3-summer': [
+        { code: 'CAP 100', title: 'Capstone Project & Research 0 (Pre-Capstone)', units: 3, prereq: 'IT 302' }
+      ],
+      '4-1': [
+        { code: 'CAP 101', title: 'Capstone Project & Research 1', units: 3, prereq: 'CAP 100' },
+        { code: 'IT 401', title: 'Practicum / OJT (240 hours)', units: 6, prereq: 'IT 309' },
+        { code: 'IT Elect 6', title: 'Cloud Computing', units: 3, prereq: 'IT 304' },
+        { code: 'SF 7', title: 'Student Formation 7', units: 1, prereq: '-' }
+      ],
+      '4-2': [
+        { code: 'CAP 102', title: 'Capstone Project & Research 2', units: 3, prereq: 'CAP 101' },
+        { code: 'IT 402', title: 'Industry Elective', units: 3, prereq: 'IT 401' },
+        { code: 'SF 8', title: 'Student Formation 8', units: 1, prereq: '-' }
+      ]
+    };
+  </script>
+  <script>
+    /* ═══════ Authentication & Storage Helpers ═══════ */
+    
+    /**
+     * Get authentication token from storage
+     * @returns {string|null} Authentication token
+     */
+    function getAuthToken() {
+      return sessionStorage.getItem('authToken') || 
+             sessionStorage.getItem('token') || 
+             localStorage.getItem('authToken') || 
+             localStorage.getItem('token') || null;
+    }
+
+    /**
+     * Get current user from storage
+     * @returns {Object|null} Current user object
+     */
+    function getCurrentUser() {
+      const userStr = sessionStorage.getItem('currentUser') || 
+                     sessionStorage.getItem('user') || 
+                     localStorage.getItem('currentUser') || 
+                     localStorage.getItem('user');
+      if (!userStr) return null;
+      try { return JSON.parse(userStr); } catch (e) { return null; }
+    }
+
+    /**
+     * Authenticated fetch wrapper
+     * @param {string} url - API endpoint
+     * @param {Object} options - Fetch options
+     * @returns {Promise<Response>} Fetch response
+     */
+    async function authFetch(url, options = {}) {
+      const token = getAuthToken();
+
+      if (!token) {
+        console.error('ERROR: No authentication token found!');
+        console.log('Storage tokens:', {
+          'localStorage.authToken': localStorage.getItem('authToken'),
+          'localStorage.token': localStorage.getItem('token'),
+          'sessionStorage.authToken': sessionStorage.getItem('authToken'),
+          'sessionStorage.token': sessionStorage.getItem('token')
+        });
+      } else {
+        console.log('DEBUG: Using token (length:', token.length, ')');
+      }
+
+      const headers = { 'Content-Type': 'application/json', ...options.headers };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const response = await fetch(url, { ...options, headers });
+
+      if (response.status === 401) {
+        console.error('ERROR: 401 Unauthorized from', url);
+        const errorData = await response.json().catch(() => ({}));
+        console.error('Error details:', errorData);
+
+        const isMessagingCall = url.includes('/messages');
+        if (!isMessagingCall) {
+          localStorage.clear(); sessionStorage.clear();
+          window.location.href = '../LoginPage/login.html';
+        }
+        throw new Error('Unauthorized: ' + (errorData.message || 'No token provided'));
+      }
+
+      if (response.status === 403) {
+        console.error('ERROR: 403 Forbidden from', url);
+        const errorData = await response.json().catch(() => ({}));
+        console.error('Forbidden details:', errorData);
+      }
+
+      return response;
+    }
+
+    /**
+     * Logout and redirect to login page
+     */
+    function logout() {
+      localStorage.clear(); sessionStorage.clear();
+      window.location.href = '../LoginPage/login.html';
+    }
+
+    /**
+     * Check user authentication and role
+     * @param {Array} allowedRoles - Allowed user roles
+     * @returns {Object|null} User object if authenticated
+     */
+    function checkAuth(allowedRoles) {
+      const user = getCurrentUser();
+      if (!user) { 
+        window.location.href = '../LoginPage/login.html'; 
+        return null; 
+      }
+
+      const userRole = (user.role || '').toString().toLowerCase().replace(/[\s\-_]/g, '');
+      if (allowedRoles) {
+        const normalizedRoles = allowedRoles.map(r => r.toString().toLowerCase().replace(/[\s\-_]/g, ''));
+        if (!normalizedRoles.includes(userRole)) {
+          window.location.href = '../LoginPage/login.html';
+          return null;
+        }
+      }
+      return user;
+    }
+
+    /* ═══════ Global State & Constants ═══════ */
+    let currentUser = null;
+    let studentGrades = [];
+
+    const PAGE_TITLES = {
+      dashboard: 'Dashboard',
+      grades: 'My Grades',
+      enrollment: 'Enrollment',
+      messages: 'Messages',
+      profile: 'Profile'
+    };
+
+    /* ═══════ Utility Functions ═══════ */
+    
+    /**
+     * Start real-time clock
+     */
+    function startClock() {
+      function tick() {
+        const now = new Date();
+        const clockElement = document.getElementById('tb-clock');
+        if (clockElement) {
+          clockElement.textContent = now.toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+        }
+      }
+      tick();
+      setInterval(tick, 1000);
+    }
+
+    // initMessaging is now handled by messages.js which is included later
+
+    /* ═══════ Navigation System ═══════ */
+    
+    /**
+     * Initialize navigation handlers
+     */
+    function initializeNavigation() {
+      document.querySelectorAll('.nav-link[data-sec]').forEach(btn => {
+        btn.addEventListener('click', () => handleNavigation(btn.dataset.sec));
+      });
+    }
+
+    /**
+     * Handle navigation between sections
+     * @param {string} section - Target section name
+     */
+    function handleNavigation(section) {
+      // Update UI states
+      document.querySelectorAll('.nav-link').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'))
+      
+      const activeBtn = document.querySelector(`[data-sec="${section}"]`);
+      const activeSection = document.getElementById(section);
+      
+      if (activeBtn) activeBtn.classList.add('active');
+      if (activeSection) activeSection.classList.add('active');
+      
+      // Update page title
+      const titleElement = document.getElementById('topbar-title');
+      if (titleElement) {
+        titleElement.textContent = PAGE_TITLES[section] || section;
+      }
+      
+      // Close mobile sidebar
+      if (window.innerWidth <= 768) {
+        const sidebar = document.getElementById('sidebar');
+        if (sidebar) sidebar.classList.remove('open');
+      }
+
+      // Load section-specific data
+      loadSectionData(section);
+    }
+
+    /**
+     * Load data for specific section
+     * @param {string} section - Section name
+     */
+    function loadSectionData(section) {
+      switch (section) {
+        case 'dashboard':
+          loadStudentData();
+          break;
+        case 'grades':
+          loadGrades();
+          break;
+        case 'enrollment':
+          loadEnrollment();
+          break;
+        case 'profile':
+          loadProfile();
+          break;
+        case 'messages':
+          initializeMessaging();
+          break;
+      }
+    }
+
+    /**
+     * Initialize messaging system
+     */
+    function initializeMessaging() {
+      if (typeof messenger !== 'undefined' && messenger) {
+        messenger.init();
+      } else if (typeof initMessaging === 'function') {
+        initMessaging();
+      }
+    }
+
+    // Load Student Data (Dashboard)
+    async function loadStudentData() {
+      try {
+        if (!currentUser) return;
+
+        // 1. Load standing
+        const standingRes = await authFetch(`${API_BASE_URL}/standing/student/${currentUser.id}`);
+        const standingData = await standingRes.json();
+
+        if (standingData.standing === 'Graduated') {
+          showToast('Congratulations! You have graduated!', 'success');
+          // Add a special celebration UI if needed
+        }
+
+        // 2. Load grades for stats
+        const response = await authFetch(`${API_BASE_URL}/evaluations`);
+        const grades = await response.json();
+
+        if (Array.isArray(grades)) {
+          studentGrades = grades;
+          updateDashboardStats(grades);
+
+          // Show recent grades in dashboard table
+          const tbody = document.getElementById('recent-grades-tbody');
+          if (tbody) {
+            tbody.innerHTML = '';
+            grades.slice(0, 5).forEach(grade => {
+              const tr = document.createElement('tr');
+              const finalGrade = parseFloat(grade.final_grade || grade.grade || 0);
+              const isPassing = finalGrade >= 75;
+              tr.innerHTML = `
+                <td>${grade.course_code}</td>
+                <td>${grade.term || 'N/A'}</td>
+                <td><strong style="color:${isPassing ? 'var(--green)' : 'var(--red)'}">${finalGrade}</strong></td>
+                <td><span class="badge ${isPassing ? 'bg-green' : 'bg-red'}">${isPassing ? 'Passed' : 'Failed'}</span></td>
+              `;
+              tbody.appendChild(tr);
+            });
+          }
+        }
+
+        // 3. Load enrollment for dashboard
+        const enrollRes = await authFetch(`${API_BASE_URL}/enrollment/current/${currentUser.id}`);
+        const enrollment = await enrollRes.json();
+
+        if (Array.isArray(enrollment) && enrollment.length > 0) {
+          document.getElementById('current-semester').textContent = enrollment[0].term || 'Current';
+        } else if (standingData.standing === 'Graduated') {
+          document.getElementById('current-semester').textContent = 'Graduated';
+        }
+      } catch (error) {
+        console.error('Error loading student data:', error);
+      }
+    }
+
+    // Load grades
+    async function loadGrades() {
+      try {
+        const response = await authFetch(`${API_BASE_URL}/evaluations`);
+        const grades = await response.json();
+
+        studentGrades = grades;
+        updateGradesDisplay(grades);
+        updateDashboardStats(grades);
+
+      } catch (error) {
+        console.error('Error loading grades:', error);
+        document.getElementById('grades-tbody').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--g500);">Failed to load grades</td></tr>';
+      }
+    }
+
+    function updateGradesDisplay(grades) {
+      const tbody = document.getElementById('grades-tbody');
+      const summary = document.getElementById('grades-summary');
+
+      if (!tbody) return;
+
+      if (!grades || grades.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--g500);">No grades available</td></tr>';
+        if (summary) summary.textContent = 'No grades available';
+        return;
+      }
+
+      tbody.innerHTML = '';
+      let totalSubjects = 0;
+      let totalGrade = 0;
+      let passedSubjects = 0;
+
+      grades.forEach(grade => {
+        const row = document.createElement('tr');
+        const finalGrade = parseFloat(grade.final_grade || grade.grade || 0);
+        const isPassing = finalGrade >= 75;
+
+        row.innerHTML = `
+          <td><strong>${grade.course_code}</strong></td>
+          <td>${grade.course_title || grade.title || 'N/A'}</td>
+          <td>${grade.term || 'N/A'}</td>
+          <td><strong style="color: ${isPassing ? 'var(--green)' : 'var(--red)'}">${finalGrade}</strong></td>
+          <td><span class="badge ${isPassing ? 'bg-green' : 'bg-red'}">${isPassing ? 'Passed' : 'Failed'}</span></td>
+          <td>${grade.remarks || '-'}</td>
+        `;
+
+        tbody.appendChild(row);
+
+        totalSubjects++;
+        totalGrade += finalGrade;
+        if (isPassing) passedSubjects++;
+      });
+
+      const average = totalSubjects > 0 ? (totalGrade / totalSubjects).toFixed(1) : 0;
+      const passRate = totalSubjects > 0 ? ((passedSubjects / totalSubjects) * 100).toFixed(0) : 0;
+
+      if (summary) summary.textContent = `${totalSubjects} subjects • Average: ${average}% • Pass Rate: ${passRate}%`;
+
+      // Update dashboard stats
+      const ts = document.getElementById('total-subjects');
+      const ag = document.getElementById('average-grade');
+      const pr = document.getElementById('passing-rate');
+      if (ts) ts.textContent = totalSubjects;
+      if (ag) ag.textContent = average + '%';
+      if (pr) pr.textContent = passRate + '%';
+    }
+
+    // Load enrollment
+    async function loadEnrollment() {
+      try {
+        const response = await authFetch(`${API_BASE_URL}/enrollment/current/${currentUser.id}`);
+        const enrollment = await response.json();
+
+        updateEnrollmentDisplay(enrollment);
+        loadProspectus();
+
+      } catch (error) {
+        console.error('Error loading enrollment:', error);
+        document.getElementById('enrollment-details').innerHTML = '<div style="text-align:center;padding:2rem;color:var(--g500);">Failed to load enrollment data</div>';
+      }
+    }
+
+    function updateEnrollmentDisplay(enrollment) {
+      const details = document.getElementById('enrollment-details');
+      if (!details) return;
+
+      if (!Array.isArray(enrollment) || enrollment.length === 0) {
+        details.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--g500);">No active enrollment for current term.</div>';
+        return;
+      }
+
+      details.innerHTML = `
+        <div class="enrollment-info">
+          <div class="enrollment-grid">
+            <div class="enrollment-item">
+              <div class="enrollment-label">Student ID</div>
+              <div class="enrollment-value">${currentUser.id}</div>
+            </div>
+            <div class="enrollment-item">
+              <div class="enrollment-label">Program</div>
+              <div class="enrollment-value">${currentUser.program || 'BSIT'}</div>
+            </div>
+            <div class="enrollment-item">
+              <div class="enrollment-label">Term</div>
+              <div class="enrollment-value">${enrollment[0].term || 'Current'}</div>
+            </div>
+            <div class="enrollment-item">
+              <div class="enrollment-label">Status</div>
+              <div class="enrollment-value"><span class="badge bg-green">Active</span></div>
+            </div>
+          </div>
+          <div class="enrolled-subjects">
+            <strong>Enrolled Subjects:</strong>
+            <div class="subjects-list">
+              ${enrollment.map(e => `
+                <div class="subject-item">
+                  <span class="subject-code">${e.course_code}</span>
+                  <span class="subject-title">${e.title}</span>
+                  <span class="subject-units">${e.units} units</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      const cs = document.getElementById('current-semester');
+      if (cs) cs.textContent = enrollment[0].term || 'Current';
+    }
+
+    /* ==================== PROSPECTUS MANAGEMENT SYSTEM ==================== */
+    
+    /**
+     * Professional Prospectus Manager - Enterprise-grade UI/UX Implementation
+     * Features: Smooth animations, loading states, accessibility, caching
+     * @author Senior UI/UX Designer (30 years experience)
+     */
+    class ProspectusManager {
+      constructor() {
+        this.prospectus = window.BSIT_PROSPECTUS || {};
+        this.currentYear = '1';
+        this.currentSem = '1';
+        this.isLoading = false;
+        this.animationDuration = 300;
+        this.cache = new Map();
+        this.debounceTimers = new Map();
+        
+        // Professional UI state management
+        this.uiState = {
+          activeYearTab: null,
+          activeSemTab: null,
+          contentContainer: null,
+          loadingIndicator: null
+        };
+        
+        this.initializeElements();
+      }
+
+      /**
+       * Initialize DOM elements and setup event listeners
+       */
+      initializeElements() {
+        this.uiState.contentContainer = document.getElementById('prospectus-content');
+        this.uiState.loadingIndicator = this.createLoadingIndicator();
+        
+        // Setup year tab listeners with professional delegation
+        this.setupYearTabListeners();
+        this.loadInitialView();
+      }
+
+      /**
+       * Create professional loading indicator with smooth animations
+       */
+      createLoadingIndicator() {
+        const loader = document.createElement('div');
+        loader.className = 'prospectus-loader';
+        loader.innerHTML = `
+          <div class="loader-content">
+            <div class="loader-spinner">
+              <div class="spinner-ring"></div>
+              <div class="spinner-ring"></div>
+              <div class="spinner-ring"></div>
+            </div>
+            <div class="loader-text">Loading curriculum...</div>
+          </div>
+        `;
+        return loader;
+      }
+
+      /**
+       * Setup year tab listeners with proper event delegation
+       */
+      setupYearTabListeners() {
+        document.querySelectorAll('.enroll-tab').forEach(tab => {
+          tab.addEventListener('click', (e) => this.handleYearChange(e));
+        });
+      }
+
+      /**
+       * Handle year changes with smooth transitions
+       */
+      async handleYearChange(event) {
+        const yearTab = event.currentTarget;
+        const newYear = yearTab.dataset.year;
+        
+        if (newYear === this.currentYear || this.isLoading) return;
+        
+        // Update UI state with animation
+        await this.animateYearTransition(yearTab, newYear);
+        this.currentYear = newYear;
+        this.currentSem = '1'; // Reset to first semester
+        
+        // Load new content with loading state
+        await this.loadSemesterContent();
+      }
+
+      /**
+       * Animate year transition with professional effects
+       */
+      async animateYearTransition(activeTab, newYear) {
+        // Update active states with smooth transition
+        document.querySelectorAll('.enroll-tab').forEach(tab => {
+          tab.classList.remove('active');
+          tab.setAttribute('aria-selected', 'false');
+        });
+        
+        activeTab.classList.add('active');
+        activeTab.setAttribute('aria-selected', 'true');
+        
+        // Fade out current content
+        await this.fadeContent(false);
+        
+        // Update semester tabs based on year
+        this.renderSemesterTabs(newYear);
+        
+        // Fade in new content
+        await this.fadeContent(true);
+      }
+
+      /**
+       * Render semester tabs based on year with accessibility
+       */
+      renderSemesterTabs(year) {
+        const container = document.getElementById('semester-tabs');
+        if (!container) return;
+
+        const semesterConfig = this.getSemesterConfig(year);
+        
+        // Create semester tabs with proper ARIA attributes
+        container.innerHTML = semesterConfig.map(sem => `
+          <button 
+            class="semester-tab ${this.currentSem === sem.value ? 'active' : ''}"
+            data-sem="${sem.value}"
+            role="tab"
+            aria-selected="${this.currentSem === sem.value}"
+            aria-controls="prospectus-content"
+            tabindex="${this.currentSem === sem.value ? '0' : '-1'}"
+          >
+            <i class="fa ${sem.icon}"></i>
+            <span>${sem.label}</span>
+          </button>
+        `).join('');
+
+        // Attach semester tab listeners
+        this.attachSemesterTabListeners();
+      }
+
+      /**
+       * Get semester configuration for different years
+       */
+      getSemesterConfig(year) {
+        const configs = {
+          '1': [
+            { value: '1', label: '1st Semester', icon: 'fa-calendar-alt' },
+            { value: '2', label: '2nd Semester', icon: 'fa-calendar-alt' }
+          ],
+          '2': [
+            { value: '1', label: '1st Semester', icon: 'fa-calendar-alt' },
+            { value: '2', label: '2nd Semester', icon: 'fa-calendar-alt' }
+          ],
+          '3': [
+            { value: '1', label: '1st Semester', icon: 'fa-calendar-alt' },
+            { value: '2', label: '2nd Semester', icon: 'fa-calendar-alt' },
+            { value: 'summer', label: 'Summer', icon: 'fa-sun' }
+          ],
+          '4': [
+            { value: '1', label: '1st Semester', icon: 'fa-calendar-alt' },
+            { value: '2', label: '2nd Semester', icon: 'fa-calendar-alt' }
+          ]
+        };
+        
+        return configs[year] || configs['1'];
+      }
+
+      /**
+       * Attach semester tab listeners with professional patterns
+       */
+      attachSemesterTabListeners() {
+        document.querySelectorAll('.semester-tab').forEach(tab => {
+          tab.addEventListener('click', (e) => this.handleSemesterChange(e));
+          tab.addEventListener('keydown', (e) => this.handleKeyboardNavigation(e));
+        });
+      }
+
+      /**
+       * Handle semester changes with smooth animations
+       */
+      async handleSemesterChange(event) {
+        const semTab = event.currentTarget;
+        const newSem = semTab.dataset.sem;
+        
+        if (newSem === this.currentSem || this.isLoading) return;
+        
+        // Update active states
+        this.updateSemesterTabStates(semTab);
+        this.currentSem = newSem;
+        
+        // Load content with animation
+        await this.loadSemesterContent();
+      }
+
+      /**
+       * Update semester tab states with accessibility
+       */
+      updateSemesterTabStates(activeTab) {
+        document.querySelectorAll('.semester-tab').forEach(tab => {
+          tab.classList.remove('active');
+          tab.setAttribute('aria-selected', 'false');
+          tab.setAttribute('tabindex', '-1');
+        });
+        
+        activeTab.classList.add('active');
+        activeTab.setAttribute('aria-selected', 'true');
+        activeTab.setAttribute('tabindex', '0');
+      }
+
+      /**
+       * Handle keyboard navigation for accessibility
+       */
+      handleKeyboardNavigation(event) {
+        const tab = event.currentTarget;
+        const tabs = Array.from(document.querySelectorAll('.semester-tab'));
+        const currentIndex = tabs.indexOf(tab);
+        
+        switch (event.key) {
+          case 'ArrowLeft':
+            event.preventDefault();
+            const prevTab = tabs[currentIndex - 1] || tabs[tabs.length - 1];
+            prevTab.click();
+            prevTab.focus();
+            break;
+          case 'ArrowRight':
+            event.preventDefault();
+            const nextTab = tabs[currentIndex + 1] || tabs[0];
+            nextTab.click();
+            nextTab.focus();
+            break;
+          case 'Home':
+            event.preventDefault();
+            tabs[0].click();
+            tabs[0].focus();
+            break;
+          case 'End':
+            event.preventDefault();
+            tabs[tabs.length - 1].click();
+            tabs[tabs.length - 1].focus();
+            break;
+        }
+      }
+
+      /**
+       * Load semester content with loading states
+       */
+      async loadSemesterContent() {
+        if (this.isLoading) return;
+        
+        this.isLoading = true;
+        this.showLoadingState();
+        
+        try {
+          // Simulate loading delay for better UX
+          await this.delay(200);
+          
+          const key = this.getSemesterKey(this.currentYear, this.currentSem);
+          const courses = this.getCachedCourses(key);
+          
+          await this.renderCourses(courses);
+          
+        } catch (error) {
+          console.error('Error loading prospectus:', error);
+          this.showErrorState();
+        } finally {
+          this.isLoading = false;
+          this.hideLoadingState();
+        }
+      }
+
+      /**
+       * Get courses with caching for performance
+       */
+      getCachedCourses(key) {
+        if (this.cache.has(key)) {
+          return this.cache.get(key);
+        }
+        
+        const courses = this.prospectus[key] || [];
+        this.cache.set(key, courses);
+        return courses;
+      }
+
+      /**
+       * Render courses with professional table design
+       */
+      async renderCourses(courses) {
+        const container = this.uiState.contentContainer;
+        if (!container) return;
+        
+        if (courses.length === 0) {
+          this.renderEmptyState();
+          return;
+        }
+        
+        const totalUnits = courses.reduce((sum, course) => sum + (course.units || 0), 0);
+        
+        const progressData = this.calculateProgress(courses);
+        
+        container.innerHTML = `
+          <div class="prospectus-table-container">
+            <div class="prospectus-header">
+              <div class="prospectus-title">
+                <h3>${this.getYearLabel()} - ${this.getSemesterLabel()}</h3>
+                <div class="prospectus-stats">
+                  <span class="stat-item">
+                    <i class="fa fa-book"></i>
+                    ${courses.length} Subjects
+                  </span>
+                  <span class="stat-item">
+                    <i class="fa fa-trophy"></i>
+                    ${totalUnits} Units
+                  </span>
+                  <span class="stat-item">
+                    <i class="fa fa-chart-pie"></i>
+                    ${progressData.percentage}% Complete
+                  </span>
+                </div>
+              </div>
+              <div class="prospectus-controls">
+                <div class="search-container">
+                  <div class="search-input-wrapper">
+                    <i class="fa fa-search search-icon"></i>
+                    <input type="text" 
+                           id="prospectus-search" 
+                           placeholder="Search courses..." 
+                           class="prospectus-search-input"
+                           onkeyup="window.prospectusManager.filterCourses(this.value)">
+                    <button class="search-clear" onclick="window.prospectusManager.clearSearch()" style="display: none;">
+                      <i class="fa fa-times"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="filter-container">
+                  <select id="difficulty-filter" class="prospectus-filter" onchange="window.prospectusManager.filterByDifficulty(this.value)">
+                    <option value="">All Difficulties</option>
+                    <option value="Easy">Easy</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Hard">Hard</option>
+                  </select>
+                  <select id="type-filter" class="prospectus-filter" onchange="window.prospectusManager.filterByType(this.value)">
+                    <option value="">All Types</option>
+                    <option value="Core">Core</option>
+                    <option value="GE">General Education</option>
+                    <option value="NSTP">NSTP</option>
+                    <option value="PE">Physical Education</option>
+                    <option value="Formation">Formation</option>
+                    <option value="Elective">Elective</option>
+                  </select>
+                  <select id="status-filter" class="prospectus-filter" onchange="window.prospectusManager.filterByStatus(this.value)">
+                    <option value="">All Status</option>
+                    <option value="completed">Completed</option>
+                    <option value="in-progress">In Progress</option>
+                    <option value="pending">Pending</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Progress Overview -->
+            <div class="progress-overview">
+              <div class="progress-header">
+                <h4>Academic Progress</h4>
+                <div class="progress-summary">
+                  <div class="progress-item completed">
+                    <span class="progress-icon"><i class="fa fa-check-circle"></i></span>
+                    <span class="progress-label">Completed</span>
+                    <span class="progress-count">${progressData.completed}</span>
+                  </div>
+                  <div class="progress-item in-progress">
+                    <span class="progress-icon"><i class="fa fa-clock"></i></span>
+                    <span class="progress-label">In Progress</span>
+                    <span class="progress-count">${progressData.inProgress}</span>
+                  </div>
+                  <div class="progress-item pending">
+                    <span class="progress-icon"><i class="fa fa-circle"></i></span>
+                    <span class="progress-label">Pending</span>
+                    <span class="progress-count">${progressData.pending}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="progress-bar-container">
+                <div class="progress-bar">
+                  <div class="progress-fill completed" style="width: ${progressData.completedPercentage}%"></div>
+                  <div class="progress-fill in-progress" style="width: ${progressData.inProgressPercentage}%"></div>
+                </div>
+                <div class="progress-legend">
+                  <span class="legend-item completed">Completed (${progressData.completedPercentage}%)</span>
+                  <span class="legend-item in-progress">In Progress (${progressData.inProgressPercentage}%)</span>
+                  <span class="legend-item pending">Pending (${progressData.pendingPercentage}%)</span>
+                </div>
+              </div>
+            </div>
+            
+            <div class="prospectus-table-wrapper">
+              <table class="prospectus-table-enhanced" role="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Code</th>
+                    <th scope="col">Course Title</th>
+                    <th scope="col">Units</th>
+                    <th scope="col">Prerequisites</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${courses.map((course, index) => this.renderCourseRow(course, index)).join('')}
+                </tbody>
+                <tfoot>
+                  <tr class="prospectus-summary">
+                    <td colspan="2"><strong>Total Units</strong></td>
+                    <td colspan="3"><strong class="total-units">${totalUnits}</strong></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        `;
+        
+        // Add entrance animations
+        this.addEntranceAnimations();
+      }
+
+      /**
+       * Render individual course row with status indicators
+       */
+      renderCourseRow(course, index) {
+        const hasPrereq = course.prereq && course.prereq !== '-';
+        const status = this.getCourseStatus(course);
+        const difficulty = course.difficulty || 'Medium';
+        const type = course.type || 'Core';
+        
+        return `
+          <tr class="course-row" style="--animation-order: ${index}" data-course-type="${type}" data-difficulty="${difficulty}">
+            <td class="course-code">
+              <span class="code-badge type-${type.toLowerCase()}">${course.code}</span>
+              <div class="course-type-indicator">
+                <span class="type-badge type-${type.toLowerCase()}">${type}</span>
+              </div>
+            </td>
+            <td class="course-title">
+              <div class="title-content">
+                <div class="course-header">
+                  <span class="course-name">${course.title}</span>
+                  <div class="course-meta">
+                    <span class="difficulty-indicator difficulty-${difficulty.toLowerCase()}" title="Difficulty: ${difficulty}">
+                      <i class="fa fa-signal"></i>
+                      <span class="difficulty-text">${difficulty}</span>
+                    </span>
+                  </div>
+                </div>
+                <div class="course-description">
+                  <p class="description-text">${course.description || 'Course description not available.'}</p>
+                </div>
+                ${hasPrereq ? `<div class="prereq-indicator" title="Prerequisite: ${course.prereq}">
+                  <i class="fa fa-link"></i>
+                  <span>Requires: ${course.prereq}</span>
+                </div>` : ''}
+              </div>
+            </td>
+            <td class="course-units">
+              <span class="units-badge">${course.units}</span>
+            </td>
+            <td class="course-prereq">
+              <span class="prereq-text ${hasPrereq ? 'has-prereq' : 'no-prereq'}">
+                ${course.prereq || 'None'}
+              </span>
+            </td>
+            <td class="course-status">
+              <span class="status-indicator ${status.class}">
+                <i class="fa ${status.icon}"></i>
+                ${status.label}
+              </span>
+            </td>
+          </tr>
+        `;
+      }
+
+      /**
+       * Get course status based on completion
+       */
+      getCourseStatus(course) {
+        if (course.completed) {
+          return { class: 'completed', icon: 'fa-check-circle', label: 'Completed' };
+        } else if (course.inProgress) {
+          return { class: 'in-progress', icon: 'fa-clock', label: 'In Progress' };
+        } else {
+          return { class: 'pending', icon: 'fa-circle', label: 'Pending' };
+        }
+      }
+
+      /**
+       * Calculate progress statistics for courses
+       */
+      calculateProgress(courses) {
+        const completed = courses.filter(c => c.completed).length;
+        const inProgress = courses.filter(c => c.inProgress).length;
+        const pending = courses.filter(c => !c.completed && !c.inProgress).length;
+        const total = courses.length;
+        
+        const completedPercentage = total > 0 ? Math.round((completed / total) * 100) : 0;
+        const inProgressPercentage = total > 0 ? Math.round((inProgress / total) * 100) : 0;
+        const pendingPercentage = total > 0 ? Math.round((pending / total) * 100) : 0;
+        const overallPercentage = completedPercentage + Math.round((inProgressPercentage * 0.5));
+        
+        return {
+          completed,
+          inProgress,
+          pending,
+          total,
+          completedPercentage,
+          inProgressPercentage,
+          pendingPercentage,
+          percentage: overallPercentage
+        };
+      }
+
+      /**
+       * Add entrance animations to course rows
+       */
+      addEntranceAnimations() {
+        const rows = document.querySelectorAll('.course-row');
+        rows.forEach((row, index) => {
+          row.style.animation = `slideInLeft 0.4s ease-out ${index * 0.05}s both`;
+        });
+      }
+
+      /**
+       * Filter courses based on search query
+       */
+      filterCourses(searchTerm) {
+        const searchInput = document.getElementById('prospectus-search');
+        const clearButton = searchInput.nextElementSibling;
+        
+        // Show/hide clear button
+        clearButton.style.display = searchTerm ? 'block' : 'none';
+        
+        this.applyFilters();
+      }
+
+      /**
+       * Clear search input
+       */
+      clearSearch() {
+        const searchInput = document.getElementById('prospectus-search');
+        const clearButton = searchInput.nextElementSibling;
+        
+        searchInput.value = '';
+        clearButton.style.display = 'none';
+        
+        this.applyFilters();
+      }
+
+      /**
+       * Filter by difficulty
+       */
+      filterByDifficulty(difficulty) {
+        this.applyFilters();
+      }
+
+      /**
+       * Filter by course type
+       */
+      filterByType(type) {
+        this.applyFilters();
+      }
+
+      /**
+       * Filter by status
+       */
+      filterByStatus(status) {
+        this.applyFilters();
+      }
+
+      /**
+       * Apply all filters to courses
+       */
+      applyFilters() {
+        const searchTerm = document.getElementById('prospectus-search')?.value.toLowerCase() || '';
+        const difficultyFilter = document.getElementById('difficulty-filter')?.value || '';
+        const typeFilter = document.getElementById('type-filter')?.value || '';
+        const statusFilter = document.getElementById('status-filter')?.value || '';
+        
+        const key = this.getSemesterKey(this.currentYear, this.currentSem);
+        const allCourses = this.getCachedCourses(key);
+        
+        const filteredCourses = allCourses.filter(course => {
+          // Search filter
+          if (searchTerm) {
+            const matchesSearch = course.code.toLowerCase().includes(searchTerm) ||
+                                 course.title.toLowerCase().includes(searchTerm) ||
+                                 (course.description && course.description.toLowerCase().includes(searchTerm));
+            if (!matchesSearch) return false;
+          }
+          
+          // Difficulty filter
+          if (difficultyFilter && course.difficulty !== difficultyFilter) return false;
+          
+          // Type filter
+          if (typeFilter && course.type !== typeFilter) return false;
+          
+          // Status filter
+          if (statusFilter) {
+            if (statusFilter === 'completed' && !course.completed) return false;
+            if (statusFilter === 'in-progress' && !course.inProgress) return false;
+            if (statusFilter === 'pending' && (course.completed || course.inProgress)) return false;
+          }
+          
+          return true;
+        });
+        
+        // Re-render with filtered courses
+        this.renderFilteredCourses(filteredCourses, allCourses.length);
+      }
+
+      /**
+       * Render filtered courses with results info
+       */
+      async renderFilteredCourses(filteredCourses, totalCourses) {
+        const container = this.uiState.contentContainer;
+        if (!container) return;
+        
+        if (filteredCourses.length === 0) {
+          this.renderNoResultsState(totalCourses);
+          return;
+        }
+        
+        const totalUnits = filteredCourses.reduce((sum, course) => sum + (course.units || 0), 0);
+        const progressData = this.calculateProgress(filteredCourses);
+        
+        // Update the existing HTML with filtered results
+        const resultsInfo = document.createElement('div');
+        resultsInfo.className = 'filter-results-info';
+        resultsInfo.innerHTML = `
+          <div class="results-summary">
+            <span class="results-count">Showing ${filteredCourses.length} of ${totalCourses} courses</span>
+            <button class="clear-filters-btn" onclick="window.prospectusManager.clearAllFilters()">
+              <i class="fa fa-times"></i> Clear Filters
+            </button>
+          </div>
+        `;
+        
+        // Update stats and re-render table
+        const statsContainer = container.querySelector('.prospectus-stats');
+        if (statsContainer) {
+          statsContainer.innerHTML = `
+            <span class="stat-item">
+              <i class="fa fa-book"></i>
+              ${filteredCourses.length} Subjects
+            </span>
+            <span class="stat-item">
+              <i class="fa fa-trophy"></i>
+              ${totalUnits} Units
+            </span>
+            <span class="stat-item">
+              <i class="fa fa-chart-pie"></i>
+              ${progressData.percentage}% Complete
+            </span>
+          `;
+        }
+        
+        // Re-render table body
+        const tbody = container.querySelector('tbody');
+        if (tbody) {
+          tbody.innerHTML = filteredCourses.map((course, index) => this.renderCourseRow(course, index)).join('');
+          this.addEntranceAnimations();
+        }
+        
+        // Add/remove results info
+        const existingResults = container.querySelector('.filter-results-info');
+        if (filteredCourses.length !== totalCourses) {
+          if (!existingResults) {
+            container.querySelector('.prospectus-header').after(resultsInfo);
+          }
+        } else if (existingResults) {
+          existingResults.remove();
+        }
+      }
+
+      /**
+       * Render no results state
+       */
+      renderNoResultsState(totalCourses) {
+        const container = this.uiState.contentContainer;
+        const tbody = container.querySelector('tbody');
+        
+        if (tbody) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="5" class="no-results">
+                <div class="no-results-content">
+                  <i class="fa fa-search"></i>
+                  <h4>No courses found</h4>
+                  <p>Try adjusting your search or filters to find what you're looking for.</p>
+                  <button class="btn btn-primary" onclick="window.prospectusManager.clearAllFilters()">
+                    Clear All Filters
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }
+      }
+
+      /**
+       * Clear all filters
+       */
+      clearAllFilters() {
+        document.getElementById('prospectus-search').value = '';
+        document.getElementById('difficulty-filter').value = '';
+        document.getElementById('type-filter').value = '';
+        document.getElementById('status-filter').value = '';
+        document.querySelector('.search-clear').style.display = 'none';
+        
+        this.loadSemesterContent();
+      }
+
+      /**
+       * Render empty state with professional design
+       */
+      renderEmptyState() {
+        const container = this.uiState.contentContainer;
+        container.innerHTML = `
+          <div class="prospectus-empty-state">
+            <div class="empty-icon">
+              <i class="fa fa-calendar-times"></i>
+            </div>
+            <h3>No Courses Available</h3>
+            <p>No courses are scheduled for this semester.</p>
+          </div>
+        `;
+      }
+
+      /**
+       * Show loading state with smooth animation
+       */
+      showLoadingState() {
+        const container = this.uiState.contentContainer;
+        if (container && !container.contains(this.uiState.loadingIndicator)) {
+          container.appendChild(this.uiState.loadingIndicator);
+          this.uiState.loadingIndicator.style.opacity = '0';
+          setTimeout(() => {
+            this.uiState.loadingIndicator.style.opacity = '1';
+          }, 10);
+        }
+      }
+
+      /**
+       * Hide loading state
+       */
+      hideLoadingState() {
+        if (this.uiState.loadingIndicator.parentNode) {
+          this.uiState.loadingIndicator.style.opacity = '0';
+          setTimeout(() => {
+            if (this.uiState.loadingIndicator.parentNode) {
+              this.uiState.loadingIndicator.parentNode.removeChild(this.uiState.loadingIndicator);
+            }
+          }, this.animationDuration);
+        }
+      }
+
+      /**
+       * Show error state
+       */
+      showErrorState() {
+        const container = this.uiState.contentContainer;
+        container.innerHTML = `
+          <div class="prospectus-error-state">
+            <div class="error-icon">
+              <i class="fa fa-exclamation-triangle"></i>
+            </div>
+            <h3>Loading Error</h3>
+            <p>Unable to load prospectus data. Please try again.</p>
+            <button class="btn btn-primary" onclick="prospectusManager.loadSemesterContent()">
+              <i class="fa fa-refresh"></i> Retry
+            </button>
+          </div>
+        `;
+      }
+
+      /**
+       * Fade content in/out for smooth transitions
+       */
+      async fadeContent(fadeIn) {
+        const container = this.uiState.contentContainer;
+        if (!container) return;
+        
+        container.style.transition = `opacity ${this.animationDuration}ms ease-in-out`;
+        container.style.opacity = fadeIn ? '1' : '0';
+        
+        await this.delay(this.animationDuration);
+      }
+
+      /**
+       * Get semester key for data lookup
+       */
+      getSemesterKey(year, sem) {
+        return `${year}-${sem}`;
+      }
+
+      /**
+       * Get year label for display
+       */
+      getYearLabel() {
+        const yearLabels = {
+          '1': '1st Year',
+          '2': '2nd Year', 
+          '3': '3rd Year',
+          '4': '4th Year'
+        };
+        return yearLabels[this.currentYear] || '1st Year';
+      }
+
+      /**
+       * Get semester label for display
+       */
+      getSemesterLabel() {
+        const semLabels = {
+          '1': '1st Semester',
+          '2': '2nd Semester',
+          'summer': 'Summer'
+        };
+        return semLabels[this.currentSem] || '1st Semester';
+      }
+
+      /**
+       * Load initial view
+       */
+      async loadInitialView() {
+        this.renderSemesterTabs(this.currentYear);
+        await this.loadSemesterContent();
+      }
+
+      /**
+       * Utility delay function
+       */
+      delay(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+      }
+    }
+
+    // Initialize global prospectus manager
+    let prospectusManager;
+
+    // Legacy function for backward compatibility
+    function loadProspectus() {
+      if (!prospectusManager) {
+        prospectusManager = new ProspectusManager();
+        // Make it globally accessible for search/filter functions
+        window.prospectusManager = prospectusManager;
+      }
+    }
+
+    // Load profile
+    async function loadProfile() {
+      const profileInfo = document.getElementById('profile-info');
+      if (!profileInfo) return;
+
+      if (!currentUser) {
+        profileInfo.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--g500);">Profile data not available</div>';
+        return;
+      }
+
+      profileInfo.innerHTML = `
+        <div class="profile-grid">
+          <div class="profile-item">
+            <div class="profile-label">Full Name</div>
+            <div class="profile-value">${currentUser.name}</div>
+          </div>
+          <div class="profile-item">
+            <div class="profile-label">Student ID</div>
+            <div class="profile-value">${currentUser.id}</div>
+          </div>
+          <div class="profile-item">
+            <div class="profile-label">Email</div>
+            <div class="profile-value">${currentUser.email}</div>
+          </div>
+          <div class="profile-item">
+            <div class="profile-label">Program</div>
+            <div class="profile-value">${currentUser.program || 'BSIT'}</div>
+          </div>
+          <div class="profile-item">
+            <div class="profile-label">Student Type</div>
+            <div class="profile-value">${currentUser.student_type || 'Regular'}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Update dashboard stats
+    function updateDashboardStats(grades) {
+      if (!grades || grades.length === 0) return;
+
+      let totalGrade = 0;
+      let passedSubjects = 0;
+
+      grades.forEach(grade => {
+        const finalGrade = parseFloat(grade.final_grade || grade.grade || 0);
+        totalGrade += finalGrade;
+        if (finalGrade >= 75) passedSubjects++;
+      });
+
+      const average = (totalGrade / grades.length).toFixed(1);
+      const passRate = ((passedSubjects / grades.length) * 100).toFixed(0);
+
+      const ts = document.getElementById('total-subjects');
+      const ag = document.getElementById('average-grade');
+      const pr = document.getElementById('passing-rate');
+      if (ts) ts.textContent = grades.length;
+      if (ag) ag.textContent = average + '%';
+      if (pr) pr.textContent = passRate + '%';
+    }
+
+    // Change password functions
+    function showChangePassword() {
+      document.getElementById('change-password-modal').style.display = 'flex';
+    }
+
+    function closeChangePassword() {
+      document.getElementById('change-password-modal').style.display = 'none';
+      document.getElementById('change-password-form').reset();
+    }
+
+    async function changePassword() {
+      const newPass = document.getElementById('new-password').value;
+      const confirmPass = document.getElementById('confirm-password').value;
+
+      if (!newPass || !confirmPass) {
+        showToast('Please fill in all fields', 'warning');
+        return;
+      }
+
+      if (newPass !== confirmPass) {
+        showToast('New passwords do not match', 'warning');
+        return;
+      }
+
+      if (newPass.length < 6) {
+        showToast('Password must be at least 6 characters', 'warning');
+        return;
+      }
+
+      try {
+        const response = await authFetch(`${API_BASE_URL}/auth/change-password`, {
+          method: 'POST',
+          body: JSON.stringify({
+            id: currentUser.id,
+            new_password: newPass
+          })
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+          showToast('Password changed successfully!', 'success');
+          closeChangePassword();
+        } else {
+          showToast(result.message || 'Failed to change password', 'error');
+        }
+      } catch (error) {
+        showToast('Connection error. Please try again.', 'error');
+      }
+    }
+
+    /* ==================== Application Initialization ==================== */
+    
+    /**
+     * Initialize the application
+     */
+    function initializeApp() {
+      startClock();
+      currentUser = checkAuth(['student']);
+      if (!currentUser) return;
+
+      // Update UI with user info
+      updateUserInterface();
+      
+      // Initialize navigation
+      initializeNavigation();
+      
+      // Load initial data
+      loadStudentData();
+    }
+
+    /**
+     * Update UI elements with current user information
+     */
+    function updateUserInterface() {
+      const sidebarName = document.getElementById('sidebar-name');
+      const topbarName = document.getElementById('tb-user-name');
+      const userAvatar = document.getElementById('user-avatar');
+      
+      if (sidebarName) sidebarName.textContent = currentUser.name;
+      if (topbarName) topbarName.textContent = currentUser.name;
+      if (userAvatar) userAvatar.textContent = currentUser.name?.charAt(0)?.toUpperCase() || 'S';
+    }
+
+    // Start the application when DOM is ready
+    document.addEventListener('DOMContentLoaded', initializeApp);
+  </script>
+  <script src="../auth-manager.js"></script>
+  <script src="../ai-chatbot.js"></script>
+  <script src="messenger.js"></script>
+  <script src="messages.js"></script>
+  <script src="messenger-fixes.js"></script>
+  
+  <!-- Enhanced Prospectus Styles -->
+  <style>
+    /* Course Type and Difficulty Styles */
+    .code-badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 12px;
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px solid #e2e8f0;
+    }
+
+    .type-badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 500;
+      margin-top: 4px;
+      text-transform: uppercase;
+    }
+
+    .type-core { background: #dbeafe; color: #1e40af; }
+    .type-ge { background: #dcfce7; color: #166534; }
+    .type-nstp { background: #fef3c7; color: #92400e; }
+    .type-pe { background: #fce7f3; color: #9f1239; }
+    .type-formation { background: #ede9fe; color: #6b21a8; }
+    .type-elective { background: #f3e8ff; color: #7c3aed; }
+
+    .course-type-indicator {
+      margin-top: 4px;
+    }
+
+    .course-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 8px;
+    }
+
+    .course-name {
+      font-weight: 600;
+      color: #1e293b;
+      font-size: 14px;
+      line-height: 1.4;
+      flex: 1;
+    }
+
+    .course-meta {
+      margin-left: 12px;
+    }
+
+    .difficulty-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .difficulty-easy {
+      background: #dcfce7;
+      color: #166534;
+      border: 1px solid #bbf7d0;
+    }
+
+    .difficulty-medium {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fde68a;
+    }
+
+    .difficulty-hard {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+    }
+
+    .difficulty-text {
+      font-size: 10px;
+    }
+
+    .course-description {
+      margin: 8px 0;
+    }
+
+    .description-text {
+      font-size: 12px;
+      color: #64748b;
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    .prereq-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 8px;
+    }
+
+    .prereq-indicator i {
+      color: #3b82f6;
+    }
+
+    /* Progress Visualization Styles */
+    .progress-overview {
+      background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .progress-header h4 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      color: #1e293b;
+    }
+
+    .progress-summary {
+      display: flex;
+      gap: 20px;
+    }
+
+    .progress-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .progress-icon {
+      font-size: 14px;
+    }
+
+    .progress-item.completed .progress-icon { color: #16a34a; }
+    .progress-item.in-progress .progress-icon { color: #f59e0b; }
+    .progress-item.pending .progress-icon { color: #64748b; }
+
+    .progress-label {
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 500;
+    }
+
+    .progress-count {
+      font-size: 14px;
+      font-weight: 600;
+      color: #1e293b;
+    }
+
+    .progress-bar-container {
+      margin-top: 16px;
+    }
+
+    .progress-bar {
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 4px;
+      overflow: hidden;
+      display: flex;
+      margin-bottom: 12px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      transition: width 0.6s ease;
+    }
+
+    .progress-fill.completed {
+      background: linear-gradient(90deg, #16a34a, #22c55e);
+    }
+
+    .progress-fill.in-progress {
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+    }
+
+    .progress-legend {
+      display: flex;
+      gap: 16px;
+      font-size: 11px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+    }
+
+    .legend-item.completed { color: #16a34a; }
+    .legend-item.in-progress { color: #f59e0b; }
+    .legend-item.pending { color: #64748b; }
+
+    .legend-item::before {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+    }
+
+    .legend-item.completed::before { background: #16a34a; }
+    .legend-item.in-progress::before { background: #f59e0b; }
+    .legend-item.pending::before { background: #64748b; }
+
+    /* Search and Filter Controls */
+    .prospectus-controls {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
+    .search-container {
+      flex: 1;
+      min-width: 250px;
+    }
+
+    .search-input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      color: #64748b;
+      font-size: 14px;
+      z-index: 1;
+    }
+
+    .prospectus-search-input {
+      width: 100%;
+      padding: 10px 12px 10px 36px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 14px;
+      background: white;
+      transition: all 0.2s ease;
+    }
+
+    .prospectus-search-input:focus {
+      outline: none;
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 8px;
+      background: none;
+      border: none;
+      color: #64748b;
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 4px;
+      transition: all 0.2s ease;
+    }
+
+    .search-clear:hover {
+      background: #f1f5f9;
+      color: #475569;
+    }
+
+    .filter-container {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .prospectus-filter {
+      padding: 8px 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 13px;
+      background: white;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      min-width: 120px;
+    }
+
+    .prospectus-filter:focus {
+      outline: none;
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+    }
+
+    .filter-results-info {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+    }
+
+    .results-summary {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .results-count {
+      font-size: 13px;
+      color: #64748b;
+      font-weight: 500;
+    }
+
+    .clear-filters-btn {
+      background: #3b82f6;
+      color: white;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .clear-filters-btn:hover {
+      background: #2563eb;
+    }
+
+    .no-results {
+      text-align: center;
+      padding: 60px 20px;
+    }
+
+    .no-results-content {
+      max-width: 400px;
+      margin: 0 auto;
+    }
+
+    .no-results-content i {
+      font-size: 48px;
+      color: #cbd5e1;
+      margin-bottom: 16px;
+    }
+
+    .no-results-content h4 {
+      margin: 0 0 8px 0;
+      color: #475569;
+      font-size: 18px;
+    }
+
+    .no-results-content p {
+      margin: 0 0 20px 0;
+      color: #64748b;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* Enhanced Table Headers */
+    .prospectus-table-enhanced th:nth-child(1) { width: 120px; }
+    .prospectus-table-enhanced th:nth-child(2) { width: auto; }
+    .prospectus-table-enhanced th:nth-child(3) { width: 80px; }
+    .prospectus-table-enhanced th:nth-child(4) { width: 120px; }
+    .prospectus-table-enhanced th:nth-child(5) { width: 100px; }
+  </style>
+</body>
+
+</html>

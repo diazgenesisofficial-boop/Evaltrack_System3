@@ -1,0 +1,18 @@
+# Add these lines to your .env file for Supabase Google OAuth
+
+# Supabase Configuration (Required for Google OAuth)
+NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-anon-key
+
+# Google OAuth Configuration (Alternative - Direct Google OAuth)
+GOOGLE_CLIENT_ID=your-google-client-id
+GOOGLE_CLIENT_SECRET=your-google-client-secret
+GOOGLE_REDIRECT_URI=http://localhost:3000/LoginPage/login.html
+
+# Instructions:
+# 1. Get Supabase credentials from: https://supabase.com/dashboard/project
+# 2. Create a new project or use existing one
+# 3. Go to Authentication > Providers > Enable Google
+# 4. Add your Google OAuth credentials
+# 5. Copy Supabase URL and Publishable Key to .env file
+# 6. Restart server with: npm run dev

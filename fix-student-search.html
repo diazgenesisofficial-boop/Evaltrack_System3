@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Search Fix</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .section { margin: 20px 0; padding: 20px; border: 1px solid #ddd; border-radius: 5px; }
+        .btn { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 3px; cursor: pointer; }
+        .btn:hover { background: #0056b3; }
+        .btn.success { background: #28a745; }
+        .btn.warning { background: #ffc107; color: black; }
+        .result { margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 3px; white-space: pre-wrap; }
+        .error { background: #f8d7da; color: #721c24; }
+        .success { background: #d4edda; color: #155724; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Student Search Diagnostic Tool</h1>
+        
+        <div class="section">
+            <h2>Step 1: Run Diagnostic</h2>
+            <p>This will check if student records exist in the database.</p>
+            <button class="btn" onclick="runDiagnostic()">Run Diagnostic</button>
+            <div id="diagnostic-result" class="result"></div>
+        </div>
+        
+        <div class="section">
+            <h2>Step 2: Create Missing Student Records</h2>
+            <p>If diagnostic shows missing student records, click this button to create them.</p>
+            <button class="btn warning" onclick="createStudentRecords()">Create Missing Records</button>
+            <div id="create-result" class="result"></div>
+        </div>
+        
+        <div class="section">
+            <h2>Step 3: Test Student Search</h2>
+            <p>Test the student search functionality.</p>
+            <input type="text" id="search-query" placeholder="Enter student name or ID" style="width: 200px; padding: 5px;">
+            <button class="btn" onclick="testSearch()">Search</button>
+            <div id="search-result" class="result"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3000/api';
+        
+        async function runDiagnostic() {
+            const resultDiv = document.getElementById('diagnostic-result');
+            resultDiv.textContent = 'Running diagnostic...';
+            
+            try {
+                const response = await fetch(`${API_BASE}/diagnostic/students`, {
+                    headers: {
+                        'Authorization': 'Bearer YOUR_TOKEN_HERE'
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    resultDiv.className = 'result success';
+                    resultDiv.textContent = JSON.stringify(data, null, 2);
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = 'Diagnostic failed: ' + data.message;
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = 'Error: ' + error.message;
+            }
+        }
+        
+        async function createStudentRecords() {
+            const resultDiv = document.getElementById('create-result');
+            resultDiv.textContent = 'Creating student records...';
+            
+            try {
+                const response = await fetch(`${API_BASE}/diagnostic/create-student-records`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': 'Bearer YOUR_TOKEN_HERE'
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    resultDiv.className = 'result success';
+                    resultDiv.textContent = JSON.stringify(data, null, 2);
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = 'Failed to create records: ' + data.message;
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = 'Error: ' + error.message;
+            }
+        }
+        
+        async function testSearch() {
+            const query = document.getElementById('search-query').value.trim();
+            const resultDiv = document.getElementById('search-result');
+            
+            if (!query) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = 'Please enter a search query';
+                return;
+            }
+            
+            resultDiv.textContent = 'Searching...';
+            
+            try {
+                const response = await fetch(`${API_BASE}/students/search?query=${encodeURIComponent(query)}`, {
+                    headers: {
+                        'Authorization': 'Bearer YOUR_TOKEN_HERE'
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    resultDiv.className = 'result success';
+                    resultDiv.textContent = `Found ${data.count} students:\n\n${JSON.stringify(data, null, 2)}`;
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = 'Search failed: ' + data.message;
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = 'Error: ' + error.message;
+            }
+        }
+    </script>
+</body>
+</html>
